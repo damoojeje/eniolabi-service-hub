@@ -55,6 +55,8 @@ export interface UserTableProps {
   onEdit: (userId: string) => void
   onDelete: (userId: string) => void
   onResetPassword: (userId: string) => void
+  onBulkDelete?: (userIds: string[]) => void
+  currentUserId?: string
 }
 
 export interface UserFormProps {

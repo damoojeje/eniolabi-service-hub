@@ -32,7 +32,7 @@ export default function EditUserPage({ params }: EditUserPageProps) {
     isLoading: isLoadingUser,
     error: userError
   } = trpc.users.getById.useQuery(
-    params.id,
+    { id: params.id },
     {
       retry: false,
       refetchOnWindowFocus: false

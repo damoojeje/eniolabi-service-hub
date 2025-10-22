@@ -11,18 +11,18 @@ export default function TermsOfUse() {
   // Removed force light mode - let users use their preferred theme
 
   return (
-    <div className="min-h-screen bg-white relative overflow-hidden">
+    <div className="min-h-screen bg-white dark:bg-gray-900 relative overflow-hidden">
       {/* Subtle background gradients */}
       <div className="absolute inset-0">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-br from-blue-100/40 to-transparent rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-tl from-green-100/40 to-transparent rounded-full blur-3xl"></div>
+        <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-br from-blue-100/40 dark:from-blue-900/20 to-transparent rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-tl from-green-100/40 dark:from-green-900/20 to-transparent rounded-full blur-3xl"></div>
       </div>
 
       {/* Header */}
-      <header className="border-b border-gray-200 bg-white/80 backdrop-blur-md relative z-10">
+      <header className="border-b border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md relative z-10">
         <div className="max-w-6xl mx-auto px-6 py-4">
           <div className="flex justify-between items-center">
-            <Link href="/" className="text-lg font-semibold text-gray-900">
+            <Link href="/" className="text-lg font-semibold text-gray-900 dark:text-white">
               ← Back to Home
             </Link>
           </div>

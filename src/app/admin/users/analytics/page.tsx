@@ -207,10 +207,18 @@ function UserTable({ users, selectedUsers, onUserToggle }: {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
-                    <div className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center">
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                        {(user.name || user.email)?.[0]?.toUpperCase()}
-                      </span>
+                    <div className="h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 overflow-hidden flex items-center justify-center">
+                      {user.image ? (
+                        <img
+                          src={user.image}
+                          alt={`${user.name || user.email}'s profile`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                          {(user.name || user.email)?.[0]?.toUpperCase()}
+                        </span>
+                      )}
                     </div>
                     <div className="ml-3">
                       <p className="text-sm font-medium text-gray-900 dark:text-white">{user.name || 'No Name'}</p>

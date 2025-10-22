@@ -13,6 +13,12 @@ const geistSans = localFont({
 export const metadata: Metadata = {
   title: 'Eniolabi Service Hub',
   description: 'Enterprise Service Management Platform',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '32x32', type: 'image/x-icon' },
+      { url: '/favicon.png', sizes: '32x32', type: 'image/png' },
+    ],
+  },
 }
 
 export default function RootLayout({

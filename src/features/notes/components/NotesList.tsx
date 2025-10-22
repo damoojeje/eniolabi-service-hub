@@ -5,7 +5,7 @@
  * Grid/list view of notes with filtering, sorting, and search
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { 
   MagnifyingGlassIcon,
   FunnelIcon,
@@ -49,6 +49,15 @@ export function NotesList({
   const [searchQuery, setSearchQuery] = useState('')
   const [showFilters, setShowFilters] = useState(false)
 
+  // Memoize the filtered notes
+  const filteredNotes = useMemo(() => notes, [notes])
+
+  // Memoize the loading states
+  const loadingStates = useMemo(() => ({
+    isLoading,
+    isLoadingMore
+  }), [isLoading, isLoadingMore])
+
   // Update filters when they change
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -61,21 +70,24 @@ export function NotesList({
     return () => clearTimeout(timeoutId)
   }, [searchQuery, filters, onFiltersChange])
 
-  const updateFilter = (key: keyof NotesFilters, value: string | boolean | undefined) => {
+  const updateFilter = useCallback((key: keyof NotesFilters, value: string | boolean | undefined) => {
     setFilters(prev => ({
       ...prev,
       [key]: value
     }))
-  }
+  }, [])
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setFilters({})
     setSearchQuery('')
-  }
+  }, [])
 
-  const activeFiltersCount = Object.values(filters).filter(Boolean).length + (searchQuery ? 1 : 0)
+  const activeFiltersCount = useMemo(() => 
+    Object.values(filters).filter(Boolean).length + (searchQuery ? 1 : 0),
+    [filters, searchQuery]
+  )
 
-  if (isLoading) {
+  if (loadingStates.isLoading) {
     return (
       <div className="space-y-6">
         {/* Loading header */}
@@ -336,7 +348,7 @@ export function NotesList({
             ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
             : 'space-y-4'
         }`}>
-          {notes.map((note) => (
+          {filteredNotes.map((note) => (
             <NoteCard
               key={note.id}
               note={note}
@@ -353,10 +365,10 @@ export function NotesList({
         <div className="text-center pt-6">
           <button
             onClick={onLoadMore}
-            disabled={isLoadingMore}
+            disabled={loadingStates.isLoadingMore}
             className="inline-flex items-center px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {isLoadingMore ? (
+            {loadingStates.isLoadingMore ? (
               <>
                 <svg className="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

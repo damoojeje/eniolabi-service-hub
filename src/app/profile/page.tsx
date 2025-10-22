@@ -14,6 +14,9 @@ export default function ProfilePage() {
   const [email, setEmail] = useState('')
   const [uploading, setUploading] = useState(false)
   const [currentAvatarUrl, setCurrentAvatarUrl] = useState('')
+  const [avatars, setAvatars] = useState<any[]>([])
+  const [avatarLimit, setAvatarLimit] = useState({ count: 0, limit: 5, remaining: 5 })
+  const [loadingAvatars, setLoadingAvatars] = useState(true)
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -28,9 +31,39 @@ export default function ProfilePage() {
 
       // Always update avatar from session on initial load, but preserve local state during uploads
       if (session.user.image) {
-        setCurrentAvatarUrl(session.user.image)
+        // Add cache-busting parameter to force reload of correct URL
+        const urlWithTimestamp = session.user.image.includes('?')
+          ? session.user.image
+          : `${session.user.image}?t=${Date.now()}`
+        setCurrentAvatarUrl(urlWithTimestamp)
       }
     }
+  }, [session])
+
+  // Fetch user's avatars
+  useEffect(() => {
+    const fetchAvatars = async () => {
+      if (!session?.user) return
+
+      try {
+        const response = await fetch('/api/avatars')
+        if (response.ok) {
+          const data = await response.json()
+          setAvatars(data.avatars || [])
+          setAvatarLimit({
+            count: data.count || 0,
+            limit: data.limit || 5,
+            remaining: data.remaining || 5
+          })
+        }
+      } catch (error) {
+        console.error('Failed to fetch avatars:', error)
+      } finally {
+        setLoadingAvatars(false)
+      }
+    }
+
+    fetchAvatars()
   }, [session])
 
   const updateProfileMutation = trpc.users.updateProfile.useMutation({
@@ -88,7 +121,12 @@ export default function ProfilePage() {
         }, 'image/jpeg', 0.8) // 80% quality
       }
 
-      img.src = URL.createObjectURL(file)
+      // Use data URL instead of blob URL to avoid CSP issues
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        img.src = e.target?.result as string
+      }
+      reader.readAsDataURL(file)
     })
   }
 
@@ -102,6 +140,12 @@ export default function ProfilePage() {
       return
     }
 
+    // Check if at limit
+    if (avatarLimit.remaining <= 0) {
+      alert(`You have reached the maximum of ${avatarLimit.limit} profile pictures. Please delete one before uploading a new one.`)
+      return
+    }
+
     setUploading(true)
 
     try {
@@ -110,7 +154,6 @@ export default function ProfilePage() {
 
       const formData = new FormData()
       formData.append('file', resizedFile)
-
 
       // Simplified fetch without AbortController to avoid timeout issues
       const response = await fetch('/api/upload/avatar', {
@@ -147,6 +190,18 @@ export default function ProfilePage() {
       updateProfileMutation.mutate({
         image: data.url,
       })
+
+      // Refresh avatar list
+      const avatarsResponse = await fetch('/api/avatars')
+      if (avatarsResponse.ok) {
+        const avatarsData = await avatarsResponse.json()
+        setAvatars(avatarsData.avatars || [])
+        setAvatarLimit({
+          count: avatarsData.count || 0,
+          limit: avatarsData.limit || 5,
+          remaining: avatarsData.remaining || 5
+        })
+      }
     } catch (error) {
       if (error instanceof Error) {
         alert(`Failed to upload avatar: ${error.message}`)
@@ -155,6 +210,81 @@ export default function ProfilePage() {
       }
     } finally {
       setUploading(false)
+    }
+  }
+
+  const handleDeleteAvatar = async (avatarId: string) => {
+    if (!confirm('Are you sure you want to delete this profile picture?')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/avatars/${avatarId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to delete avatar')
+      }
+
+      // Refresh avatar list and session
+      const avatarsResponse = await fetch('/api/avatars')
+      if (avatarsResponse.ok) {
+        const avatarsData = await avatarsResponse.json()
+        setAvatars(avatarsData.avatars || [])
+        setAvatarLimit({
+          count: avatarsData.count || 0,
+          limit: avatarsData.limit || 5,
+          remaining: avatarsData.remaining || 5
+        })
+      }
+
+      // Update session to get new active avatar
+      await update()
+    } catch (error) {
+      if (error instanceof Error) {
+        alert(`Failed to delete avatar: ${error.message}`)
+      } else {
+        alert('Failed to delete avatar')
+      }
+    }
+  }
+
+  const handleSelectAvatar = async (avatarId: string) => {
+    try {
+      const response = await fetch(`/api/avatars/${avatarId}/select`, {
+        method: 'POST',
+        credentials: 'include'
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to select avatar')
+      }
+
+      const data = await response.json()
+
+      // Update UI immediately
+      const urlWithTimestamp = `${data.avatar.url}?t=${Date.now()}`
+      setCurrentAvatarUrl(urlWithTimestamp)
+
+      // Refresh avatar list to update isActive status
+      const avatarsResponse = await fetch('/api/avatars')
+      if (avatarsResponse.ok) {
+        const avatarsData = await avatarsResponse.json()
+        setAvatars(avatarsData.avatars || [])
+      }
+
+      // Update session
+      await update()
+    } catch (error) {
+      if (error instanceof Error) {
+        alert(`Failed to select avatar: ${error.message}`)
+      } else {
+        alert('Failed to select avatar')
+      }
     }
   }
 
@@ -195,7 +325,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-black">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
@@ -219,10 +349,11 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Profile Card */}
-          <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-black rounded-xl shadow-lg p-6">
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Profile Card */}
+            <div className="lg:col-span-1">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
               <div className="text-center">
                 {/* Avatar */}
                 <div className="relative mx-auto w-32 h-32 mb-4">
@@ -294,7 +425,7 @@ export default function ProfilePage() {
 
           {/* Settings Form */}
           <div className="lg:col-span-2">
-            <div className="bg-white dark:bg-black rounded-xl shadow-lg p-6">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-6">
                 Profile Settings
               </h3>
@@ -353,6 +484,91 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        {/* Avatar Gallery Section */}
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Profile Picture Gallery
+              </h3>
+              <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                {avatarLimit.count}/{avatarLimit.limit} pictures • {avatarLimit.remaining} slot{avatarLimit.remaining !== 1 ? 's' : ''} remaining
+              </p>
+            </div>
+          </div>
+
+          {loadingAvatars ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+            </div>
+          ) : avatars.length === 0 ? (
+            <div className="text-center py-8">
+              <div className="text-gray-400 dark:text-gray-500 mb-3">
+                <svg className="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                No profile pictures yet. Upload your first one using the button above!
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
+              {avatars.map((avatar) => (
+                <div
+                  key={avatar.id}
+                  className={`relative group rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                    avatar.isActive
+                      ? 'border-blue-500 ring-2 ring-blue-500 ring-opacity-50'
+                      : 'border-gray-200 dark:border-gray-700 hover:border-blue-400 dark:hover:border-blue-500'
+                  }`}
+                  onClick={() => !avatar.isActive && handleSelectAvatar(avatar.id)}
+                >
+                  {/* Avatar Image */}
+                  <div className="aspect-square bg-gray-100 dark:bg-gray-700">
+                    <img
+                      src={avatar.url}
+                      alt="Profile picture"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  {/* Active Badge */}
+                  {avatar.isActive && (
+                    <div className="absolute top-1.5 left-1.5 bg-blue-600 text-white text-[10px] px-2 py-0.5 rounded-full shadow-lg font-medium">
+                      Active
+                    </div>
+                  )}
+
+                  {/* Hover Actions */}
+                  <div className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDeleteAvatar(avatar.id)
+                      }}
+                      className="bg-red-600 hover:bg-red-700 text-white p-2 rounded-lg transition-colors shadow-lg"
+                      title="Delete"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {/* Upload Date */}
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent px-1 py-1">
+                    <p className="text-white text-[9px] text-center leading-tight">
+                      {new Date(avatar.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
       </div>
     </div>
   )

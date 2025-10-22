@@ -5,8 +5,31 @@ import { PrismaClient } from "@prisma/client"
 import bcrypt from "bcryptjs"
 import { Role } from "@prisma/client"
 import { JWT } from "next-auth/jwt"
+import { notifyLogin } from "./notificationHelper"
 
 const prisma = new PrismaClient()
+
+// Helper to extract request metadata
+function getRequestMetadata(req?: any): { ipAddress: string; userAgent: string } {
+  let ipAddress = 'unknown'
+  let userAgent = 'unknown'
+
+  if (req?.headers) {
+    // Try to get IP address from various headers
+    ipAddress =
+      req.headers['x-forwarded-for']?.split(',')[0].trim() ||
+      req.headers['x-real-ip'] ||
+      req.headers['cf-connecting-ip'] || // Cloudflare
+      req.connection?.remoteAddress ||
+      req.socket?.remoteAddress ||
+      'unknown'
+
+    // Get user agent
+    userAgent = req.headers['user-agent'] || 'unknown'
+  }
+
+  return { ipAddress, userAgent }
+}
 
 declare module "next-auth" {
   interface Session {
@@ -35,6 +58,9 @@ declare module "next-auth/jwt" {
     id: string
     username: string
     role: Role
+    twoFactorVerified?: boolean
+    twoFactorEnabled?: boolean
+    sessionToken?: string
   }
 }
 
@@ -57,19 +83,46 @@ export const authOptions: NextAuthOptions = {
         username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.username || !credentials?.password) {
           return null
         }
+
+        // Extract request metadata for audit logging
+        const { ipAddress, userAgent } = getRequestMetadata(req)
 
         try {
           const user = await prisma.user.findUnique({
             where: {
               username: credentials.username
+            },
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              name: true,
+              image: true,
+              role: true,
+              isActive: true,
+              passwordHash: true,
+              twoFactorEnabled: true,
             }
           })
 
           if (!user || !user.passwordHash) {
+            // Log failed login attempt
+            if (user) {
+              await prisma.auditLog.create({
+                data: {
+                  userId: user.id,
+                  action: 'LOGIN_FAILED',
+                  details: 'Invalid password',
+                  ipAddress,
+                  userAgent,
+                  success: false,
+                }
+              }).catch(console.error)
+            }
             return null
           }
 
@@ -79,10 +132,32 @@ export const authOptions: NextAuthOptions = {
           )
 
           if (!isPasswordValid) {
+            // Log failed login attempt
+            await prisma.auditLog.create({
+              data: {
+                userId: user.id,
+                action: 'LOGIN_FAILED',
+                details: 'Invalid password',
+                ipAddress,
+                userAgent,
+                success: false,
+              }
+            }).catch(console.error)
             return null
           }
 
           if (!user.isActive) {
+            // Log failed login attempt for disabled account
+            await prisma.auditLog.create({
+              data: {
+                userId: user.id,
+                action: 'LOGIN_FAILED',
+                details: 'Account is disabled',
+                ipAddress,
+                userAgent,
+                success: false,
+              }
+            }).catch(console.error)
             throw new Error("Account is disabled")
           }
 
@@ -92,6 +167,28 @@ export const authOptions: NextAuthOptions = {
             data: { lastLogin: new Date() }
           })
 
+          // Log successful login
+          await prisma.auditLog.create({
+            data: {
+              userId: user.id,
+              action: 'LOGIN',
+              details: 'Successful login',
+              ipAddress,
+              userAgent,
+              success: true,
+            }
+          }).catch(console.error)
+
+          // Send login notification
+          await notifyLogin({
+            userId: user.id,
+            ipAddress,
+            userAgent,
+            success: true
+          }).catch(console.error)
+
+          // Return user with 2FA status
+          // If 2FA is enabled, we'll handle verification in signIn callback
           return {
             id: user.id,
             username: user.username,
@@ -99,7 +196,8 @@ export const authOptions: NextAuthOptions = {
             name: user.name,
             image: user.image,
             role: user.role,
-          } as User
+            twoFactorEnabled: user.twoFactorEnabled,
+          } as User & { twoFactorEnabled: boolean }
         } catch (error) {
           console.error("Auth error:", error)
           return null
@@ -146,6 +244,11 @@ export const authOptions: NextAuthOptions = {
     }
   },
   callbacks: {
+    async signIn({ user, account, profile, email, credentials }) {
+      // Always allow sign-in, 2FA verification will be handled by the frontend
+      // Note: Session creation with metadata will happen in the jwt callback
+      return true
+    },
     async jwt({ token, user, account, trigger, session }) {
       if (user) {
         // When user first signs in
@@ -155,12 +258,40 @@ export const authOptions: NextAuthOptions = {
         token.image = user.image
         token.name = user.name
         token.email = user.email
+        token.twoFactorVerified = false // Will be set to true after 2FA verification
+        token.twoFactorEnabled = (user as any).twoFactorEnabled || false
+
+        // Generate a unique session token for tracking
+        const sessionToken = `${user.id}-${Date.now()}-${Math.random().toString(36).substring(2, 15)}`
+        token.sessionToken = sessionToken
+
+        // Create session record in database with metadata
+        try {
+          // Note: We can't access req here directly, so we'll update session metadata
+          // via a separate endpoint or use middleware. For now, create basic session.
+          const expiresAt = new Date()
+          expiresAt.setHours(expiresAt.getHours() + 24) // 24 hour expiration
+
+          await prisma.session.create({
+            data: {
+              sessionToken,
+              userId: user.id,
+              expires: expiresAt,
+              ipAddress: 'pending', // Will be updated on first API call
+              userAgent: 'pending',
+              lastActivity: new Date(),
+            }
+          }).catch(console.error)
+        } catch (error) {
+          console.error('Failed to create session record:', error)
+        }
+
         // Only log in development mode
         if (process.env.NODE_ENV === 'development') {
           console.log('🔐 JWT Callback - User signed in:', user.username)
         }
       }
-      
+
       // Handle session updates by fetching fresh data from database
       if (trigger === "update" && token.id) {
         try {
@@ -177,11 +308,24 @@ export const authOptions: NextAuthOptions = {
               console.log('🔄 JWT Update - Refreshed user data for:', token.username)
             }
           }
+
+          // Update session lastActivity
+          if (token.sessionToken) {
+            await prisma.session.updateMany({
+              where: {
+                sessionToken: token.sessionToken,
+                userId: token.id,
+              },
+              data: {
+                lastActivity: new Date(),
+              }
+            }).catch(console.error)
+          }
         } catch (error) {
           console.error('Failed to refresh user data on session update:', error)
         }
       }
-      
+
       return token
     },
     async session({ session, token }) {
@@ -192,6 +336,10 @@ export const authOptions: NextAuthOptions = {
         session.user.image = token.image
         session.user.name = token.name
         session.user.email = token.email
+        // Add 2FA status to session
+        ;(session.user as any).twoFactorEnabled = token.twoFactorEnabled || false
+        // Add sessionToken to session for tracking
+        ;(session as any).sessionToken = token.sessionToken
         // Only log in development mode and reduce frequency
         if (process.env.NODE_ENV === 'development') {
           console.log('🔐 Session Callback - Session created for:', token.username)

@@ -255,13 +255,25 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  
+  /* Apple-style variables */
+  --apple-surface: #f5f5f7;
+  --apple-border: #d1d1d6;
+  --apple-secondary: #86868b;
+  --apple-background: #ffffff;
+  --apple-primary: #007aff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  
+  /* Apple-style variables for dark mode */
+  --apple-surface: #1c1c1e;
+  --apple-border: #38383a;
+  --apple-secondary: #8e8e93;
+  --apple-background: #000000;
+  --apple-primary: #0a84ff;
 }
 
 body {

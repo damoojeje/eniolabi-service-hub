@@ -3,19 +3,24 @@ import { Service, ServiceStatus, Status } from '@prisma/client'
 
 // Email configuration
 const createTransporter = () => {
-  if (process.env.NODE_ENV === 'production') {
-    // Production SMTP configuration
+  // Always use production SMTP if configured
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    // Production SMTP configuration for Gmail (sending) + Cloudflare Email Routing (receiving)
     return nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: false, // true for 465, false for other ports
+      secure: process.env.SMTP_SECURE === 'true', // false for 587 (STARTTLS), true for 465 (SSL)
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user: process.env.SMTP_USER, // damilareeniolabi@gmail.com
+        pass: process.env.SMTP_PASS, // Gmail App Password
       },
+      tls: {
+        rejectUnauthorized: true, // Use secure TLS
+      }
     })
   } else {
     // Development: Use Ethereal Email for testing
+    console.warn('⚠️  No SMTP credentials found. Using Ethereal test email service.')
     return nodemailer.createTransport({
       host: 'smtp.ethereal.email',
       port: 587,
@@ -25,6 +30,46 @@ const createTransporter = () => {
         pass: process.env.ETHEREAL_PASS || 'ethereal.pass',
       },
     })
+  }
+}
+
+// Email addresses configuration
+export const EMAIL_ADDRESSES = {
+  ADMIN: process.env.ADMIN_EMAIL || 'admin@eniolabi.com',
+  SUPPORT: process.env.SUPPORT_EMAIL || 'support@eniolabi.com',
+  REQUEST: process.env.REQUEST_EMAIL || 'request@eniolabi.com',
+  CONTACT: process.env.CONTACT_EMAIL || 'eniolabi@eniolabi.com',
+  FROM: process.env.EMAIL_FROM || 'Eniolabi Service Hub <admin@eniolabi.com>'
+}
+
+// Generic email sending function
+export async function sendEmail(options: {
+  to: string | string[]
+  subject: string
+  html: string
+  text?: string
+  from?: string
+}) {
+  const transporter = createTransporter()
+
+  try {
+    const info = await transporter.sendMail({
+      from: options.from || process.env.EMAIL_FROM || 'Eniolabi Service Hub <admin@eniolabi.com>',
+      to: Array.isArray(options.to) ? options.to.join(', ') : options.to,
+      subject: options.subject,
+      text: options.text,
+      html: options.html,
+    })
+
+    console.log(`📧 Email sent successfully: ${info.messageId}`)
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`📧 Preview URL: ${nodemailer.getTestMessageUrl(info)}`)
+    }
+
+    return { success: true, messageId: info.messageId }
+  } catch (error) {
+    console.error('📧 Email sending failed:', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Unknown error' }
   }
 }
 
@@ -217,7 +262,7 @@ Designed by Damilare Eniolabi @damoojeje
 
   try {
     const info = await transporter.sendMail({
-      from: `"Eniolabi Service Hub" <${process.env.SMTP_FROM || 'noreply@eniolabi.com'}>`,
+      from: process.env.EMAIL_FROM || 'Eniolabi Service Hub <admin@eniolabi.com>',
       to: recipients.join(', '),
       subject,
       text: textContent,
@@ -340,7 +385,7 @@ export async function sendSystemAlert(
 
   try {
     const info = await transporter.sendMail({
-      from: `"Eniolabi Service Hub" <${process.env.SMTP_FROM || 'noreply@eniolabi.com'}>`,
+      from: process.env.EMAIL_FROM || 'Eniolabi Service Hub <admin@eniolabi.com>',
       to: recipients.join(', '),
       subject,
       text: `${title}\n\n${message}\n\nSent at: ${new Date().toLocaleString()}`,

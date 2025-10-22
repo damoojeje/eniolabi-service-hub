@@ -8,7 +8,7 @@
  */
 export function getCardClasses(isDarkMode: boolean): string {
   return isDarkMode 
-    ? 'bg-black border-gray-800' 
+    ? 'bg-gray-900 border-gray-700' 
     : 'bg-white border-gray-200'
 }
 
@@ -17,7 +17,7 @@ export function getCardClasses(isDarkMode: boolean): string {
  */
 export function getHeaderClasses(isDarkMode: boolean): string {
   return isDarkMode 
-    ? 'bg-black/95 border-gray-800' 
+    ? 'bg-gray-800/95 border-gray-700' 
     : 'bg-white/80 border-gray-200'
 }
 
@@ -79,5 +79,5 @@ export function getBorderClasses(isDarkMode: boolean): string {
  * Get CSS classes for background styling based on theme
  */
 export function getBackgroundClasses(isDarkMode: boolean): string {
-  return isDarkMode ? 'bg-black' : 'bg-gradient-to-br from-blue-50 via-white to-green-50'
+  return isDarkMode ? 'bg-gray-900' : 'bg-gradient-to-br from-blue-50 via-white to-green-50'
 }

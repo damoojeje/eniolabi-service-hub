@@ -23,37 +23,71 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Load theme from localStorage on mount (client-side only)
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem('theme') as Theme
-      const systemPreference = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      const root = document.documentElement;
+      const forceDark = root.classList.contains('force-dark');
+      const savedTheme = localStorage.getItem('theme') as Theme;
+      const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const initialTheme = savedTheme || (forceDark ? 'dark' : (systemPrefersDark ? 'dark' : 'light'));
       
-      setTheme(savedTheme || systemPreference)
+      setTheme(initialTheme);
+      
+      // Apply theme immediately and force a re-render
+      if (initialTheme === 'dark' || forceDark) {
+        root.classList.add('dark');
+        root.setAttribute('data-theme', 'dark');
+        root.style.setProperty('color-scheme', 'dark');
+      } else {
+        root.classList.remove('dark');
+        root.setAttribute('data-theme', 'light');
+        root.style.setProperty('color-scheme', 'light');
+      }
     } catch (error) {
-      // Fallback to light theme if localStorage is not available
-      setTheme('light')
+      // Fallback to dark theme if localStorage is not available
+      const root = document.documentElement;
+      setTheme('dark');
+      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
+      root.style.setProperty('color-scheme', 'dark');
     }
-    setMounted(true)
+    setMounted(true);
   }, [])
 
   // Update localStorage and document class when theme changes (client-side only)
   useEffect(() => {
-    if (!mounted) return
+    if (!mounted) return;
     
     try {
-      localStorage.setItem('theme', theme)
+      const root = document.documentElement;
+      const forceDark = root.classList.contains('force-dark');
       
-      if (theme === 'dark') {
-        document.documentElement.classList.add('dark')
+      localStorage.setItem('theme', theme);
+      
+      if (theme === 'dark' || forceDark) {
+        root.classList.add('dark');
+        root.setAttribute('data-theme', 'dark');
+        root.style.setProperty('color-scheme', 'dark');
       } else {
-        document.documentElement.classList.remove('dark')
+        root.classList.remove('dark');
+        root.setAttribute('data-theme', 'light');
+        root.style.setProperty('color-scheme', 'light');
       }
     } catch (error) {
       // Ignore errors if localStorage or document is not available
-      console.warn('Theme update failed:', error)
+      console.warn('Theme update failed:', error);
     }
   }, [theme, mounted])
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'light' ? 'dark' : 'light')
+  }
+
+  // Don't render until mounted to prevent hydration mismatch
+  if (!mounted) {
+    return (
+      <ThemeContext.Provider value={{ theme: 'light', setTheme: () => {}, toggleTheme: () => {} }}>
+        {children}
+      </ThemeContext.Provider>
+    )
   }
 
   return (

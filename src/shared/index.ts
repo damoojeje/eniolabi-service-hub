@@ -30,5 +30,11 @@ export * from './errorUtils'
 // Authentication utilities
 export * from './authUtils'
 
+// Two-Factor Authentication utilities
+export * from './twoFactorUtils'
+
+// Audit logging utilities
+export * from './auditUtils'
+
 // Legacy notification types (for backward compatibility)
 export type { NotificationPriority } from './notificationUtils'

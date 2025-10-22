@@ -30,6 +30,7 @@ export default function ReportGeneration() {
   const { addToast } = useNotifications()
   const [isGenerating, setIsGenerating] = useState(false)
   const [showConfig, setShowConfig] = useState(false)
+  const [reportHistory, setReportHistory] = useState<any[]>([])
   const [reportConfig, setReportConfig] = useState<ReportConfig>({
     title: '',
     type: 'SYSTEM_OVERVIEW',
@@ -43,20 +44,40 @@ export default function ReportGeneration() {
 
   const { data: systemOverview, isLoading: overviewLoading } = trpc.analytics.getSystemOverview.useQuery({
     timeRange: reportConfig.timeRange
+  }, {
+    refetchOnWindowFocus: false
   })
-  const { data: services } = trpc.services.getAll.useQuery()
+  const { data: services } = trpc.services.getAll.useQuery(undefined, {
+    refetchOnWindowFocus: false
+  })
 
   const generateReportMutation = trpc.analytics.generateReport.useMutation({
     onSuccess: (data) => {
       addToast({
         type: 'success',
         title: 'Report Generated',
-        message: 'Report has been generated successfully'
+        message: `${data.name} report generated successfully!`
       })
       setIsGenerating(false)
-      // Here you would typically trigger a download
+
+      // Add to report history
+      const reportWithConfig = { ...data, timeRange: reportConfig.timeRange, format: reportConfig.format }
+      setReportHistory(prev => [reportWithConfig, ...prev].slice(0, 10)) // Keep last 10 reports
+
+      // Trigger download with parameters
       if (data.downloadUrl) {
-        window.open(data.downloadUrl, '_blank')
+        const url = new URL(data.downloadUrl, window.location.origin)
+        url.searchParams.append('format', reportConfig.format.toLowerCase())
+        url.searchParams.append('type', data.reportType)
+        url.searchParams.append('timeRange', reportConfig.timeRange)
+
+        const link = document.createElement('a')
+        link.href = url.toString()
+        const fileExtension = reportConfig.format.toLowerCase() === 'csv' ? 'csv' : 'json'
+        link.download = `${data.name.replace(/\s+/g, '-')}.${fileExtension}`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
       }
     },
     onError: (error) => {
@@ -156,13 +177,13 @@ export default function ReportGeneration() {
       </div>
 
       {/* System Overview Cards */}
-      {systemOverview && (
+      {systemOverview && !overviewLoading && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {systemOverview.servicesCount || 0}
+                  {systemOverview.totalServices || 0}
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400">Total Services</div>
               </div>
@@ -174,7 +195,7 @@ export default function ReportGeneration() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-2xl font-bold text-green-600">
-                  {Math.round((systemOverview.uptime || 0) * 100)}%
+                  {Math.round(systemOverview.avgUptime || 0)}%
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400">System Uptime</div>
               </div>
@@ -186,7 +207,7 @@ export default function ReportGeneration() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-2xl font-bold text-blue-600">
-                  {systemOverview.averageResponseTime || 0}ms
+                  {systemOverview.avgResponseTime || 0}ms
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400">Avg Response</div>
               </div>
@@ -198,7 +219,7 @@ export default function ReportGeneration() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-2xl font-bold text-red-600">
-                  {systemOverview.totalIncidents || 0}
+                  {systemOverview.activeIncidents || 0}
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400">Incidents</div>
               </div>
@@ -235,12 +256,29 @@ export default function ReportGeneration() {
                 </div>
                 <button
                   onClick={() => {
-                    setReportConfig({
+                    const updatedConfig = {
                       ...reportConfig,
                       title: config.title,
                       type: type
-                    })
-                    handleGenerateReport()
+                    }
+                    setReportConfig(updatedConfig)
+
+                    // Generate report with updated config
+                    const apiConfig = {
+                      name: config.title,
+                      description: `Generated report for ${type}`,
+                      reportType: type === 'SYSTEM_OVERVIEW' ? 'SYSTEM' as const :
+                                  type === 'SERVICE_ANALYTICS' ? 'SERVICE' as const :
+                                  type === 'USER_ACTIVITY' ? 'SYSTEM' as const :
+                                  'SYSTEM' as const,
+                      timeRange: updatedConfig.timeRange,
+                      services: updatedConfig.serviceIds || [],
+                      metrics: ['uptime', 'response_time', 'status_distribution', 'availability', 'error_rate'] as const,
+                      format: updatedConfig.format
+                    }
+
+                    setIsGenerating(true)
+                    generateReportMutation.mutate(apiConfig)
                   }}
                   disabled={isGenerating}
                   className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-3 py-1.5 rounded text-sm transition-colors flex items-center space-x-1"
@@ -259,12 +297,48 @@ export default function ReportGeneration() {
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
           Report History
         </h3>
-        <div className="text-center py-8">
-          <DocumentTextIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-500 dark:text-gray-400">
-            Generated reports will appear here
-          </p>
-        </div>
+        {reportHistory.length === 0 ? (
+          <div className="text-center py-8">
+            <DocumentTextIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+            <p className="text-gray-500 dark:text-gray-400">
+              Generated reports will appear here
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {reportHistory.map((report) => (
+              <div
+                key={report.id}
+                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700"
+              >
+                <div className="flex items-center space-x-3">
+                  <DocumentTextIcon className="w-5 h-5 text-blue-500" />
+                  <div>
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
+                      {report.name}
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">
+                      {new Date(report.generatedAt).toLocaleString()} • {report.format}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    const link = document.createElement('a')
+                    link.href = report.downloadUrl
+                    link.download = `${report.name.replace(/\s+/g, '-')}.json`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                  }}
+                  className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
+                >
+                  Download
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Custom Report Configuration Modal */}

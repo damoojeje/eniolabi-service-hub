@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { trpc } from '@/lib/trpc'
 import { CreateNoteInput, UpdateNoteInput, NotesSearchParams } from '../types/note.types'
 import { useErrorTracker } from '@/lib/errorTracking'
@@ -13,30 +14,42 @@ import { useErrorTracker } from '@/lib/errorTracking'
 export function useNotes(initialParams: NotesSearchParams = {}) {
   const [searchParams, setSearchParams] = useState<NotesSearchParams>(initialParams)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const { data: session, status } = useSession()
   const utils = trpc.useUtils()
   const errorTracker = useErrorTracker()
+
+  // Only enable queries if user is authenticated
+  const isAuthenticated = status === 'authenticated' && !!session
 
   // Queries
   const {
     data: notesData,
     isLoading: isLoadingNotes,
     refetch: refetchNotes,
-  } = trpc.notes.getNotes.useQuery(searchParams)
+  } = trpc.notes.getNotes.useQuery(searchParams, {
+    enabled: isAuthenticated
+  })
 
   const {
     data: noteStats,
     isLoading: isLoadingStats
-  } = trpc.notes.getStats.useQuery()
+  } = trpc.notes.getStats.useQuery(undefined, {
+    enabled: isAuthenticated
+  })
 
   const {
     data: categories = [],
     isLoading: isLoadingCategories
-  } = trpc.notes.getCategories.useQuery()
+  } = trpc.notes.getCategories.useQuery(undefined, {
+    enabled: isAuthenticated
+  })
 
   const {
     data: tags = [],
     isLoading: isLoadingTags
-  } = trpc.notes.getTags.useQuery()
+  } = trpc.notes.getTags.useQuery(undefined, {
+    enabled: isAuthenticated
+  })
 
   // Mutations
   const createNoteMutation = trpc.notes.createNote.useMutation({
@@ -383,12 +396,16 @@ export function useNotes(initialParams: NotesSearchParams = {}) {
 
 // Hook for single note management
 export function useNote(noteId: string | null) {
+  const { data: session, status } = useSession()
   const utils = trpc.useUtils()
+
+  // Only enable queries if user is authenticated and noteId exists
+  const isAuthenticated = status === 'authenticated' && !!session
 
   const { data: note, isLoading, error } = trpc.notes.getNote.useQuery(
     { id: noteId! },
     {
-      enabled: !!noteId,
+      enabled: isAuthenticated && !!noteId,
       retry: false,
       refetchOnWindowFocus: false
     }

@@ -276,7 +276,7 @@ export default function NotesPage() {
 
         {/* Delete Confirmation Modal - Apple Design Philosophy */}
         {noteToDelete && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-xl rounded-3xl max-w-md w-full p-8 shadow-2xl border border-gray-200/50 dark:border-gray-700/50 animate-in slide-in-from-bottom-4 duration-300">
               <div className="flex items-center mb-6">
                 <div className="p-3 rounded-2xl bg-red-50/80 dark:bg-red-900/30 backdrop-blur-sm mr-4">

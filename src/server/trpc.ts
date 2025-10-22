@@ -21,6 +21,7 @@ export interface Context {
       role: Role
     }
   } | null
+  headers?: Record<string, string>
 }
 
 export const createTRPCContext = async (opts: { req: NextRequest }): Promise<Context> => {
@@ -46,25 +47,54 @@ export const createTRPCContext = async (opts: { req: NextRequest }): Promise<Con
 
   // Get session with proper request/response objects
   const session = await getServerSession(mockReq, mockRes, authOptions)
-  
+
+  // Update session metadata if user is authenticated
+  if (session?.user && (session as any).sessionToken) {
+    try {
+      const ipAddress =
+        headers['x-forwarded-for']?.split(',')[0].trim() ||
+        headers['x-real-ip'] ||
+        headers['cf-connecting-ip'] ||
+        'unknown'
+
+      const userAgent = headers['user-agent'] || 'unknown'
+
+      // Update session record with real metadata
+      await db.session.updateMany({
+        where: {
+          sessionToken: (session as any).sessionToken,
+          userId: session.user.id,
+        },
+        data: {
+          ipAddress,
+          userAgent,
+          lastActivity: new Date(),
+        }
+      }).catch(console.error)
+    } catch (error) {
+      console.error('Failed to update session metadata:', error)
+    }
+  }
+
   // For debugging, temporarily enable logs to see what's happening
   console.log('🔐 tRPC Context Debug:')
   console.log('   Session Token:', sessionToken ? 'EXISTS' : 'NULL')
   console.log('   Session:', session ? 'EXISTS' : 'NULL')
   console.log('   Request URL:', opts.req.url)
   console.log('   Request Method:', opts.req.method)
-  
+
   if (session?.user) {
     console.log('   ✅ User:', session.user.username, '| Role:', session.user.role)
   } else {
     console.log('   ❌ No session found - authentication will fail')
     console.log('   Available cookies:', Object.keys(Object.fromEntries(cookieStore.getAll().map(cookie => [cookie.name, cookie.value]))))
   }
-  
+
   return {
     req: opts.req,
     db,
     session,
+    headers,
   }
 }
 

@@ -13,7 +13,7 @@ import ThemeToggle from '@/components/ui/ThemeToggle'
 import AdminPanel from '@/components/AdminPanel'
 import { useAdmin } from '@/contexts/AdminContext'
 import Image from 'next/image'
-import { 
+import {
   MagnifyingGlassIcon,
   ViewColumnsIcon,
   ChartBarIcon,
@@ -27,12 +27,15 @@ import {
   XCircleIcon,
   ServerIcon,
   UserIcon,
-  DocumentTextIcon
+  DocumentTextIcon,
+  ShieldCheckIcon,
+  HeartIcon
 } from '@heroicons/react/24/outline'
 import { getArrayFromData } from '@/shared/arrayUtils'
 import { getStatusColor, getStatusIcon } from '@/shared/statusConfig'
 import { getCategoryIcon } from '@/shared/statusUtils'
 import { getCardClasses, getTextClasses, getBackgroundClasses } from '@/shared/themeUtils'
+import { addCacheBusting, fixLocalhostUrl } from '@/shared/imageUtils'
 import { useTheme } from '@/contexts/ThemeContext'
 import Link from 'next/link'
 
@@ -274,7 +277,7 @@ export default function DashboardPage() {
     return (
     <div className={`min-h-screen transition-colors duration-300 ${getBackgroundClasses(isDarkMode)}`}>
       {/* Modern Clean Header */}
-      <header className="bg-white dark:bg-black shadow-sm border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 backdrop-blur-xl">
+      <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-100 dark:border-gray-700 sticky top-0 z-10 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center h-20">
             {/* Left: Logo and Title */}
@@ -324,7 +327,7 @@ export default function DashboardPage() {
                   <div className="w-8 h-8 rounded-full overflow-hidden">
                     {session?.user?.image ? (
                       <img
-                        src={session.user.image}
+                        src={addCacheBusting(fixLocalhostUrl(session.user.image)) || session.user.image}
                         alt="Profile"
                         className="w-full h-full object-cover"
                       />
@@ -384,9 +387,13 @@ export default function DashboardPage() {
                         <UserIcon className="h-4 w-4 mr-3 text-gray-500" />
                         Profile
                       </Link>
-                      <Link href="/admin/system-settings" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                      <Link href="/settings" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                         <CogIcon className="h-4 w-4 mr-3 text-gray-500" />
-                    Settings
+                        Settings
+                      </Link>
+                      <Link href="/settings/security" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                        <ShieldCheckIcon className="h-4 w-4 mr-3 text-gray-500" />
+                        Security
                       </Link>
                       <Link href="/notes" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                         <DocumentTextIcon className="h-4 w-4 mr-3 text-gray-500" />
@@ -397,26 +404,18 @@ export default function DashboardPage() {
                     {/* Admin Section */}
                   {session?.user.role === 'ADMIN' && (
                       <div className="border-t border-gray-100 dark:border-gray-700 py-2">
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false)
-                            openSection('overview')
-                          }}
-                          className="flex items-center w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                        >
+                        <Link href="/admin" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                           <CogIcon className="h-4 w-4 mr-3 text-gray-500" />
                           Admin Panel
-                        </button>
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false)
-                            openSection('user-analytics')
-                          }}
-                          className="flex items-center w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                        >
+                        </Link>
+                        <Link href="/admin/health" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                          <HeartIcon className="h-4 w-4 mr-3 text-gray-500" />
+                          <span className="flex-1">Health Monitoring</span>
+                        </Link>
+                        <Link href="/admin/users" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                           <UserIcon className="h-4 w-4 mr-3 text-gray-500" />
                           User Management
-                        </button>
+                        </Link>
                         <button
                           onClick={() => {
                             setShowUserMenu(false)
@@ -463,7 +462,7 @@ export default function DashboardPage() {
       <main className="max-w-7xl mx-auto px-0 lg:px-1 py-4 pb-12">
 
         {/* Modern Controls Bar */}
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-100 dark:border-gray-800 p-3 mb-4">
+        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 p-3 mb-4">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
             {/* Search and Filters */}
             <div className="flex flex-1 items-center space-x-2">
@@ -562,7 +561,7 @@ export default function DashboardPage() {
                 key={service.id}
                 className={`relative rounded-lg border transition-all duration-300 cursor-pointer hover:shadow-lg hover:shadow-blue-500/10 hover:border-blue-300 hover:dark:border-blue-600 hover:scale-[1.02] ${
                   isDarkMode
-                    ? 'bg-black border-gray-800 hover:bg-gray-900'
+                    ? 'bg-gray-800 border-gray-700 hover:bg-gray-700'
                     : 'bg-white border-gray-200 hover:bg-blue-50/30'
                 } p-4 group`}
                 style={{ animationDelay: `${index * 0.1}s` }}
@@ -579,13 +578,13 @@ export default function DashboardPage() {
             {/* Service Icon with Status */}
             <div className="relative flex-shrink-0 group">
               <div className={`w-12 h-12 rounded-lg flex items-center justify-center transition-all duration-300 group-hover:bg-blue-50 group-hover:dark:bg-blue-900/20 group-hover:scale-105 ${
-                isDarkMode ? 'bg-gray-700' : 'bg-gray-50'
+                isDarkMode ? 'bg-gray-600' : 'bg-gray-50'
               }`}>
                 <ServiceIcon serviceName={service.name} className="h-8 w-8" showHoverEffect={true} />
               </div>
                     {/* Status Dot */}
                     <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 ${
-                      isDarkMode ? 'border-gray-800' : 'border-white'
+                      isDarkMode ? 'border-gray-700' : 'border-white'
                     } ${
                       service.currentStatus?.status === 'ONLINE' 
                         ? 'bg-green-500' 
@@ -631,7 +630,7 @@ export default function DashboardPage() {
                       <div className="mt-2">
                         <span className={`inline-block px-2 py-0.5 rounded text-xs ${
                           isDarkMode 
-                            ? 'bg-gray-700 text-gray-300' 
+                            ? 'bg-gray-600 text-gray-300' 
                             : 'bg-gray-100 text-gray-600'
                         }`}>
                           {service.category}
@@ -640,39 +639,6 @@ export default function DashboardPage() {
                     )}
                   </div>
                 </div>
-
-                {/* Action Button - Only if service is offline and user can manage */}
-                {canManageServices && service.currentStatus?.status !== 'ONLINE' && (
-                  <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={() => {
-                        console.log('Restarting service:', service.id)
-                        restartServiceMutation.mutate({ serviceId: service.id })
-                      }}
-                      disabled={restartServiceMutation.isPending}
-                 className={`w-full px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-300 ${
-                   restartServiceMutation.isPending
-                     ? 'bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-gray-700 dark:text-gray-400'
-                     : 'bg-blue-500 text-white hover:bg-blue-600 hover:shadow-lg hover:shadow-blue-500/25 active:scale-95 dark:bg-blue-600 dark:hover:bg-blue-700'
-                 } flex items-center justify-center space-x-1`}
-                      title="Restart Service"
-                    >
-                      {restartServiceMutation.isPending ? (
-                        <>
-                          <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                          <span>Restarting...</span>
-                        </>
-                      ) : (
-                        <>
-                      <ArrowPathIcon className="h-3 w-3" />
-                          <span>Restart</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-
-
               </div>
             ))}
           </div>

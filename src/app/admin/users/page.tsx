@@ -8,21 +8,27 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { 
+import {
   ArrowLeftIcon,
   UserPlusIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ArrowDownTrayIcon
 } from '@heroicons/react/24/outline'
 import { useUserManagement } from '@/features/user-management/hooks/useUserManagement'
 import { UserTable } from '@/features/user-management/components/UserTable'
 import { UserStats } from '@/features/user-management/components/UserStats'
 import { useNotifications } from '@/contexts/NotificationContext'
+import { trpc } from '@/lib/trpc'
+import { useSession } from 'next-auth/react'
 
 export default function UsersPage() {
   const router = useRouter()
   const { addToast } = useNotifications()
+  const { data: session } = useSession()
   const [userToDelete, setUserToDelete] = useState<string | null>(null)
   const [userToResetPassword, setUserToResetPassword] = useState<string | null>(null)
+  const [usersToDelete, setUsersToDelete] = useState<string[]>([])
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [resetPasswordForm, setResetPasswordForm] = useState({
     newPassword: '',
     confirmPassword: '',
@@ -40,6 +46,71 @@ export default function UsersPage() {
     resetUserPassword,
     refetchUsers
   } = useUserManagement()
+
+  // Export users mutation
+  const exportUsersMutation = trpc.users.exportUsers.useMutation({
+    onSuccess: (data) => {
+      // Create a blob and download the file
+      const blob = new Blob([data.content], { type: data.mimeType })
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = data.filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+
+      addToast({
+        type: 'success',
+        title: 'Export Complete',
+        message: `Users exported successfully as ${data.filename}`
+      })
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Export Failed',
+        message: error.message || 'Failed to export users'
+      })
+    }
+  })
+
+  // Bulk delete mutation
+  const bulkDeleteMutation = trpc.users.bulkDeleteUsers.useMutation({
+    onSuccess: () => {
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: `${usersToDelete.length} user(s) deleted successfully`
+      })
+      setUsersToDelete([])
+      setShowBulkDeleteConfirm(false)
+      refetchUsers()
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to delete users'
+      })
+    }
+  })
+
+  const handleExport = (format: 'csv' | 'json') => {
+    exportUsersMutation.mutate({ format })
+  }
+
+  const handleBulkDelete = (userIds: string[]) => {
+    setUsersToDelete(userIds)
+    setShowBulkDeleteConfirm(true)
+  }
+
+  const handleBulkDeleteConfirm = () => {
+    if (usersToDelete.length > 0) {
+      bulkDeleteMutation.mutate({ userIds: usersToDelete })
+    }
+  }
 
   const handleEdit = (userId: string) => {
     router.push(`/admin/users/${userId}/edit`)
@@ -137,13 +208,35 @@ export default function UsersPage() {
                 Back to Admin
               </Link>
             </div>
-            <Link
-              href="/admin/users/create"
-              className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 shadow-sm"
-            >
-              <UserPlusIcon className="w-5 h-5 mr-2" />
-              Add User
-            </Link>
+            <div className="flex items-center space-x-3">
+              <div className="relative inline-block text-left">
+                <button
+                  onClick={() => handleExport('csv')}
+                  disabled={exportUsersMutation.isPending}
+                  className="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Export as CSV"
+                >
+                  <ArrowDownTrayIcon className="w-5 h-5 mr-2" />
+                  {exportUsersMutation.isPending ? 'Exporting...' : 'Export CSV'}
+                </button>
+              </div>
+              <button
+                onClick={() => handleExport('json')}
+                disabled={exportUsersMutation.isPending}
+                className="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Export as JSON"
+              >
+                <ArrowDownTrayIcon className="w-5 h-5 mr-2" />
+                {exportUsersMutation.isPending ? 'Exporting...' : 'Export JSON'}
+              </button>
+              <Link
+                href="/admin/users/create"
+                className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors duration-200 shadow-sm"
+              >
+                <UserPlusIcon className="w-5 h-5 mr-2" />
+                Add User
+              </Link>
+            </div>
           </div>
           <div className="mt-4">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -169,6 +262,8 @@ export default function UsersPage() {
           onEdit={handleEdit}
           onDelete={(userId) => setUserToDelete(userId)}
           onResetPassword={(userId) => setUserToResetPassword(userId)}
+          onBulkDelete={handleBulkDelete}
+          currentUserId={session?.user?.id}
         />
 
         {/* Delete Confirmation Modal */}
@@ -204,6 +299,48 @@ export default function UsersPage() {
                     </svg>
                   )}
                   <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Bulk Delete Confirmation Modal */}
+        {showBulkDeleteConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white dark:bg-gray-800 rounded-lg max-w-md w-full p-6">
+              <div className="flex items-center mb-4">
+                <ExclamationTriangleIcon className="w-6 h-6 text-red-600 mr-3" />
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  Delete Multiple Users
+                </h3>
+              </div>
+              <p className="text-gray-600 dark:text-gray-400 mb-6">
+                Are you sure you want to delete {usersToDelete.length} user(s)? This action cannot be undone.
+              </p>
+              <div className="flex justify-end space-x-4">
+                <button
+                  onClick={() => {
+                    setShowBulkDeleteConfirm(false)
+                    setUsersToDelete([])
+                  }}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-colors duration-200"
+                  disabled={bulkDeleteMutation.isPending}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkDeleteConfirm}
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+                  disabled={bulkDeleteMutation.isPending}
+                >
+                  {bulkDeleteMutation.isPending && (
+                    <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  )}
+                  <span>Delete {usersToDelete.length} User(s)</span>
                 </button>
               </div>
             </div>

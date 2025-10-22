@@ -1,9 +1,9 @@
 /**
- * Health Monitoring Hook
- * Comprehensive system health monitoring and management
+ * Health Monitoring Hook (Optimized)
+ * Comprehensive system health monitoring and management with batched queries and optimized performance
  */
 
-import React, { useState, useCallback, useMemo } from 'react'
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { trpc } from '@/lib/trpc'
 import { 
   type SystemHealth,
@@ -35,67 +35,85 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
   const [selectedComponents, setSelectedComponents] = useState<string[]>([])
 
   const utils = trpc.useUtils()
+  const lastRefreshRef = useRef<number>(Date.now())
 
-  // Queries
-  const {
-    data: systemHealth,
-    isLoading: isLoadingHealth,
-    error: healthError,
-    refetch: refetchHealth
-  } = trpc.health.getSystemHealth.useQuery({
-    includeComponents,
-    timeRange: filters.timeRange || '24h'
-  }, {
-    refetchInterval: refreshInterval,
-    refetchIntervalInBackground: true
-  })
+  // Batch all queries together
+  const queries = trpc.useQueries(ctx => [
+    // System Health Query
+    ctx.health.getSystemHealth({
+      includeComponents,
+      timeRange: filters.timeRange || '24h'
+    }, {
+      refetchInterval: refreshInterval,
+      refetchIntervalInBackground: true
+    }),
 
-  const {
-    data: healthTrends,
-    isLoading: isLoadingTrends,
-    error: trendsError,
-    refetch: refetchTrends
-  } = trpc.health.getHealthTrends.useQuery({
-    timeRange: filters.timeRange || '24h',
-    components: selectedComponents.length > 0 ? selectedComponents : undefined
-  })
+    // Health Trends Query
+    ctx.health.getHealthTrends({
+      timeRange: filters.timeRange || '24h',
+      components: selectedComponents.length > 0 ? selectedComponents : undefined
+    }),
 
-  const {
-    data: healthIssues,
-    isLoading: isLoadingIssues,
-    error: issuesError,
-    refetch: refetchIssues
-  } = trpc.health.getHealthIssues.useQuery(filters)
+    // Health Issues Query
+    ctx.health.getHealthIssues(filters, {
+      refetchInterval: refreshInterval,
+      refetchIntervalInBackground: true
+    }),
 
-  const {
-    data: activeIncidents,
-    isLoading: isLoadingIncidents,
-    error: incidentsError,
-    refetch: refetchIncidents
-  } = trpc.health.getActiveIncidents.useQuery()
+    // Active Incidents Query
+    ctx.health.getActiveIncidents(undefined, {
+      refetchInterval: refreshInterval,
+      refetchIntervalInBackground: true
+    }),
 
-  const {
-    data: maintenanceWindows,
-    isLoading: isLoadingMaintenance,
-    error: maintenanceError,
-    refetch: refetchMaintenance
-  } = trpc.health.getMaintenanceWindows.useQuery({
-    upcoming: true,
-    limit: 10
-  })
+    // Maintenance Windows Query
+    ctx.health.getMaintenanceWindows({
+      upcoming: true,
+      limit: 10
+    }),
 
-  const {
-    data: systemUptime,
-    isLoading: isLoadingUptime,
-    error: uptimeError,
-    refetch: refetchUptime
-  } = trpc.health.getSystemUptime.useQuery({
-    period: 'daily'
-  })
+    // System Uptime Query
+    ctx.health.getSystemUptime({
+      period: 'daily'
+    })
+  ])
 
-  // Mutations
+  // Destructure query results
+  const [
+    { data: systemHealth, isLoading: isLoadingHealth, error: healthError },
+    { data: healthTrends, isLoading: isLoadingTrends, error: trendsError },
+    { data: healthIssues, isLoading: isLoadingIssues, error: issuesError },
+    { data: activeIncidents, isLoading: isLoadingIncidents, error: incidentsError },
+    { data: maintenanceWindows, isLoading: isLoadingMaintenance, error: maintenanceError },
+    { data: systemUptime, isLoading: isLoadingUptime, error: uptimeError }
+  ] = queries
+
+  // Mutations with optimistic updates
   const acknowledgeIssueMutation = trpc.health.acknowledgeIssue.useMutation({
-    onSuccess: () => {
+    onMutate: async ({ issueId }) => {
+      // Cancel outgoing refetches
+      await utils.health.getHealthIssues.cancel()
+
+      // Snapshot previous value
+      const previousIssues = utils.health.getHealthIssues.getData()
+
+      // Optimistically update issues
+      utils.health.getHealthIssues.setData(undefined, old => {
+        if (!old) return old
+        return old.map(issue => 
+          issue.id === issueId ? { ...issue, isAcknowledged: true } : issue
+        )
+      })
+
+      return { previousIssues }
+    },
+    onError: (err, variables, context) => {
+      // Revert optimistic update on error
+      if (context?.previousIssues) {
+        utils.health.getHealthIssues.setData(undefined, context.previousIssues)
+      }
+    },
+    onSettled: () => {
       utils.health.getHealthIssues.invalidate()
     }
   })
@@ -112,7 +130,7 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
     }
   })
 
-  // Actions
+  // Memoized actions
   const updateFilters = useCallback((newFilters: Partial<HealthMonitoringFilters>) => {
     setFilters(prev => ({ ...prev, ...newFilters }))
   }, [])
@@ -178,25 +196,27 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
     }
   }, [scheduleMaintenanceMutation])
 
+  // Optimized refresh logic with debouncing
   const refreshAllData = useCallback(async () => {
-    await Promise.all([
-      refetchHealth(),
-      refetchTrends(),
-      refetchIssues(),
-      refetchIncidents(),
-      refetchMaintenance(),
-      refetchUptime()
-    ])
-  }, [refetchHealth, refetchTrends, refetchIssues, refetchIncidents, refetchMaintenance, refetchUptime])
+    const now = Date.now()
+    if (now - lastRefreshRef.current < 1000) {
+      return // Prevent rapid refreshes
+    }
+    lastRefreshRef.current = now
 
-  // Computed values
+    await Promise.all(queries.map(query => query.refetch()))
+  }, [queries])
+
+  // Memoized computed values
   const isLoading = useMemo(() => 
-    isLoadingHealth || isLoadingTrends || isLoadingIssues || isLoadingIncidents || isLoadingMaintenance || isLoadingUptime,
+    isLoadingHealth || isLoadingTrends || isLoadingIssues || 
+    isLoadingIncidents || isLoadingMaintenance || isLoadingUptime,
     [isLoadingHealth, isLoadingTrends, isLoadingIssues, isLoadingIncidents, isLoadingMaintenance, isLoadingUptime]
   )
 
   const hasError = useMemo(() => 
-    healthError || trendsError || issuesError || incidentsError || maintenanceError || uptimeError,
+    healthError || trendsError || issuesError || 
+    incidentsError || maintenanceError || uptimeError,
     [healthError, trendsError, issuesError, incidentsError, maintenanceError, uptimeError]
   )
 
@@ -207,51 +227,43 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
     )
   }, [healthIssues])
 
-  const healthyComponents = useMemo(() => {
-    if (!systemHealth?.components) return []
-    return systemHealth.components.filter(component => 
-      component.status === 'OPERATIONAL'
-    )
+  const { healthyComponents, unhealthyComponents } = useMemo(() => {
+    if (!systemHealth?.components) {
+      return { healthyComponents: [], unhealthyComponents: [] }
+    }
+    return {
+      healthyComponents: systemHealth.components.filter(component => 
+        component.status === 'OPERATIONAL'
+      ),
+      unhealthyComponents: systemHealth.components.filter(component => 
+        component.status !== 'OPERATIONAL'
+      )
+    }
   }, [systemHealth])
 
-  const unhealthyComponents = useMemo(() => {
-    if (!systemHealth?.components) return []
-    return systemHealth.components.filter(component => 
-      component.status !== 'OPERATIONAL'
-    )
-  }, [systemHealth])
-
-  const systemHealthScore = useMemo(() => {
-    return systemHealth?.score || 0
-  }, [systemHealth])
-
-  const overallStatus = useMemo(() => {
-    return systemHealth?.overall || 'MAJOR_OUTAGE'
-  }, [systemHealth])
+  const { systemHealthScore, overallStatus } = useMemo(() => ({
+    systemHealthScore: systemHealth?.score || 0,
+    overallStatus: systemHealth?.overall || 'MAJOR_OUTAGE'
+  }), [systemHealth])
 
   const upcomingMaintenance = useMemo(() => {
     if (!maintenanceWindows) return []
     const now = new Date()
-    return maintenanceWindows.filter(maintenance => 
-      new Date(maintenance.startTime) > now
-    ).slice(0, 3)
+    return maintenanceWindows
+      .filter(maintenance => new Date(maintenance.startTime) > now)
+      .slice(0, 3)
   }, [maintenanceWindows])
 
-  // Auto-refresh setup
-  React.useEffect(() => {
+  // Optimized auto-refresh with cleanup
+  useEffect(() => {
     if (refreshInterval <= 0) return
 
-    const interval = setInterval(() => {
-      // Silently refresh critical data
-      refetchHealth()
-      refetchIssues()
-    }, refreshInterval)
-
+    const interval = setInterval(refreshAllData, refreshInterval)
     return () => clearInterval(interval)
-  }, [refreshInterval, refetchHealth, refetchIssues])
+  }, [refreshInterval, refreshAllData])
 
   return {
-    // Data
+    // Data with default values
     systemHealth: systemHealth || {
       overall: 'MAJOR_OUTAGE',
       score: 0,
@@ -306,13 +318,14 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
     isLoadingMaintenance,
     isLoadingUptime,
     isSubmitting: acknowledgeIssueMutation.isPending || 
-                  createIncidentMutation.isPending || 
-                  scheduleMaintenanceMutation.isPending,
+                 createIncidentMutation.isPending || 
+                 scheduleMaintenanceMutation.isPending,
 
     // Error states
     hasError,
     error: hasError ? (
-      healthError || trendsError || issuesError || incidentsError || maintenanceError || uptimeError
+      healthError || trendsError || issuesError || 
+      incidentsError || maintenanceError || uptimeError
     ) : null,
 
     // Actions
@@ -325,14 +338,16 @@ export function useHealthMonitoring(params: UseHealthMonitoringParams = {}) {
   }
 }
 
-// Hook for specific component health monitoring
+// Optimized hook for specific component health monitoring
 export function useComponentHealth(componentId: string, timeRange = '24h') {
   const {
     data: componentHealth,
     isLoading,
     error,
     refetch
-  } = trpc.health.getComponentHealth.useQuery({ componentId, timeRange })
+  } = trpc.health.getComponentHealth.useQuery(
+    { componentId, timeRange }
+  )
 
   return {
     componentHealth,
@@ -342,34 +357,32 @@ export function useComponentHealth(componentId: string, timeRange = '24h') {
   }
 }
 
-// Hook for dashboard health widgets
+// Optimized hook for dashboard health widgets
 export function useDashboardHealth(timeRange = '1h') {
-  const {
-    data: systemHealth,
-    isLoading: isLoadingHealth
-  } = trpc.health.getSystemHealth.useQuery({ 
-    includeComponents: false, 
-    timeRange 
-  }, {
-    refetchInterval: 30000 // Refresh every 30 seconds
-  })
+  const queries = trpc.useQueries(ctx => [
+    ctx.health.getSystemHealth.query({
+      includeComponents: false,
+      timeRange
+    }, {
+      refetchInterval: 30000
+    }),
+    ctx.health.getHealthIssues.query({
+      timeRange,
+      includeResolved: false
+    })
+  ])
 
-  const {
-    data: healthIssues,
-    isLoading: isLoadingIssues
-  } = trpc.health.getHealthIssues.useQuery({ 
-    timeRange, 
-    includeResolved: false 
-  })
+  const [
+    { data: systemHealth, isLoading: isLoadingHealth },
+    { data: healthIssues, isLoading: isLoadingIssues }
+  ] = queries
 
-  const criticalCount = useMemo(() => {
-    if (!healthIssues) return 0
-    return healthIssues.filter(issue => issue.severity === 'CRITICAL').length
-  }, [healthIssues])
-
-  const warningCount = useMemo(() => {
-    if (!healthIssues) return 0
-    return healthIssues.filter(issue => issue.severity === 'WARNING').length
+  const { criticalCount, warningCount } = useMemo(() => {
+    if (!healthIssues) return { criticalCount: 0, warningCount: 0 }
+    return {
+      criticalCount: healthIssues.filter(issue => issue.severity === 'CRITICAL').length,
+      warningCount: healthIssues.filter(issue => issue.severity === 'WARNING').length
+    }
   }, [healthIssues])
 
   return {

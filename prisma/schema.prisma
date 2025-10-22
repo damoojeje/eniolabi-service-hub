@@ -21,15 +21,22 @@ model User {
   updatedAt           DateTime @updatedAt
   lastLogin           DateTime?
 
+  // 2FA fields
+  twoFactorEnabled    Boolean  @default(false)
+  twoFactorSecret     String?  // Encrypted TOTP secret
+  twoFactorBackupCodes String[] @default([]) // Hashed backup codes
+
   accounts Account[]
   sessions Session[]
   notes    Note[]
   notificationPreferences NotificationPreference?
   notifications Notification[]
+  auditLogs AuditLog[]
   createdIncidents Incident[] @relation("IncidentCreator")
   assignedIncidents Incident[] @relation("IncidentAssignee")
   createdMaintenanceWindows MaintenanceWindow[] @relation("MaintenanceCreator")
   createdNotificationRules NotificationRule[] @relation("NotificationRuleCreator")
+  avatars UserAvatar[]
 
   @@map("users")
 }
@@ -59,9 +66,32 @@ model Session {
   sessionToken String   @unique
   userId       String
   expires      DateTime
+  ipAddress    String?  // Track IP address
+  userAgent    String?  // Track browser/device info
+  city         String?  // Location data
+  country      String?  // Location data
+  lastActivity DateTime @default(now())
+  createdAt    DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("sessions")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  action      AuditAction
+  details     String?
+  ipAddress   String?
+  userAgent   String?
+  success     Boolean  @default(true)
+  metadata    Json?    // Additional structured data
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("audit_logs")
 }
 
 model Service {
@@ -275,4 +305,30 @@ enum MaintenanceStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+  PASSWORD_CHANGE
+  PASSWORD_CHANGE_FAILED
+  PROFILE_UPDATE
+  TWO_FACTOR_ENABLED
+  TWO_FACTOR_DISABLED
+  SESSION_TERMINATED
+  PERMISSION_CHANGE
+}
+model UserAvatar {
+  id        String   @id @default(cuid())
+  userId    String
+  filename  String
+  url       String
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("user_avatars")
 }

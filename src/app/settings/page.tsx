@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AppleClock from '@/components/ui/AppleClock'
 import { useTheme } from '@/contexts/ThemeContext'
-import { 
+import { trpc } from '@/lib/trpc'
+import {
   UserIcon,
   CogIcon,
   ArrowLeftIcon,
@@ -14,10 +15,194 @@ import {
 } from '@heroicons/react/24/outline'
 
 export default function SettingsPage() {
-  const { data: session, status } = useSession()
+  const { data: session, status, update } = useSession()
   const router = useRouter()
   const { theme, toggleTheme } = useTheme()
   const isDarkMode = theme === 'dark'
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Profile state
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [bio, setBio] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [currentAvatarUrl, setCurrentAvatarUrl] = useState('')
+  const [profileSuccess, setProfileSuccess] = useState(false)
+
+  // Password state
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordSuccess, setPasswordSuccess] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+
+  // Profile edit mode
+  const [isEditingProfile, setIsEditingProfile] = useState(false)
+
+  useEffect(() => {
+    if (session?.user) {
+      setName(session.user.name || '')
+      setEmail(session.user.email || '')
+      if (session.user.image) {
+        setCurrentAvatarUrl(session.user.image)
+      }
+    }
+  }, [session])
+
+  // Profile update mutation
+  const updateProfileMutation = trpc.users.updateProfile.useMutation({
+    onSuccess: async (data) => {
+      if (data.image) {
+        setCurrentAvatarUrl(data.image)
+      }
+      await update()
+      setProfileSuccess(true)
+      setIsEditingProfile(false)
+      setTimeout(() => setProfileSuccess(false), 3000)
+    },
+    onError: (error) => {
+      alert(`Failed to update profile: ${error.message}`)
+    },
+  })
+
+  // Password change mutation
+  const changePasswordMutation = trpc.users.changePassword.useMutation({
+    onSuccess: () => {
+      setPasswordSuccess(true)
+      setPasswordError('')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setTimeout(() => setPasswordSuccess(false), 3000)
+    },
+    onError: (error) => {
+      setPasswordError(error.message)
+      setPasswordSuccess(false)
+    },
+  })
+
+  const handleProfileSave = () => {
+    updateProfileMutation.mutate({
+      name: name.trim() || null,
+    })
+  }
+
+  const handlePasswordChange = () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordError('All password fields are required')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match')
+      return
+    }
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters')
+      return
+    }
+
+    changePasswordMutation.mutate({
+      currentPassword,
+      newPassword,
+    })
+  }
+
+  // Avatar upload handler (simplified from profile page)
+  const resizeImage = (file: File): Promise<File> => {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      const img = new Image()
+
+      img.onload = () => {
+        const maxSize = 800
+        let { width, height } = img
+
+        if (width > height) {
+          if (width > maxSize) {
+            height = (height * maxSize) / width
+            width = maxSize
+          }
+        } else {
+          if (height > maxSize) {
+            width = (width * maxSize) / height
+            height = maxSize
+          }
+        }
+
+        canvas.width = width
+        canvas.height = height
+        ctx.drawImage(img, 0, 0, width, height)
+        canvas.toBlob((blob) => {
+          resolve(new File([blob!], file.name, { type: 'image/jpeg' }))
+        }, 'image/jpeg', 0.8)
+      }
+
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        img.src = e.target?.result as string
+      }
+      reader.readAsDataURL(file)
+    })
+  }
+
+  const handleAvatarUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file')
+      return
+    }
+
+    setUploading(true)
+
+    try {
+      const resizedFile = await resizeImage(file)
+      const formData = new FormData()
+      formData.append('file', resizedFile)
+
+      const response = await fetch('/api/upload/avatar', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      })
+
+      const responseText = await response.text()
+
+      if (!response.ok) {
+        let errorData
+        try {
+          errorData = JSON.parse(responseText)
+        } catch {
+          throw new Error(`Server returned error: ${response.status}`)
+        }
+        throw new Error(errorData.error || 'Failed to upload avatar')
+      }
+
+      let data
+      try {
+        data = JSON.parse(responseText)
+      } catch {
+        throw new Error('Server returned invalid JSON')
+      }
+
+      const urlWithTimestamp = `${data.url}?t=${Date.now()}`
+      setCurrentAvatarUrl(urlWithTimestamp)
+
+      updateProfileMutation.mutate({
+        image: data.url,
+      })
+    } catch (error) {
+      if (error instanceof Error) {
+        alert(`Failed to upload avatar: ${error.message}`)
+      } else {
+        alert('Failed to upload avatar')
+      }
+    } finally {
+      setUploading(false)
+    }
+  }
 
   if (status === 'loading') {
     return (
@@ -70,23 +255,6 @@ export default function SettingsPage() {
                 </p>
               </div>
             </div>
-            
-            <div className="flex items-center space-x-4">
-              <AppleClock className={`transition-colors duration-300 ${
-                isDarkMode ? 'text-white' : 'text-gray-700'
-              }`} />
-              
-              <button
-                onClick={toggleTheme}
-                className={`p-2 rounded-lg transition-colors duration-300 ${
-                  isDarkMode 
-                    ? 'bg-gray-700 text-yellow-400 hover:bg-gray-600' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                {isDarkMode ? '☀️' : '🌙'}
-              </button>
-            </div>
           </div>
         </div>
       </header>
@@ -105,8 +273,11 @@ export default function SettingsPage() {
                 }`}>
                   Profile Information
                 </h2>
-                <button className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
-                  Edit Profile
+                <button
+                  onClick={() => setIsEditingProfile(!isEditingProfile)}
+                  className="px-3 py-1 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+                >
+                  {isEditingProfile ? 'Cancel' : 'Edit Profile'}
                 </button>
               </div>
 
@@ -114,16 +285,40 @@ export default function SettingsPage() {
                 {/* Avatar Section */}
                 <div className="flex items-center space-x-6">
                   <div className="relative">
-                    <div className={`w-20 h-20 rounded-full flex items-center justify-center ${
-                      isDarkMode ? 'bg-blue-600' : 'bg-blue-100'
-                    }`}>
-                      <UserIcon className={`h-10 w-10 ${
-                        isDarkMode ? 'text-white' : 'text-blue-600'
-                      }`} />
+                    <div className="w-20 h-20 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700">
+                      {currentAvatarUrl ? (
+                        <img
+                          src={currentAvatarUrl}
+                          alt="Profile"
+                          className="w-full h-full object-cover"
+                          key={currentAvatarUrl}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <UserIcon className={`h-10 w-10 ${
+                            isDarkMode ? 'text-gray-400' : 'text-gray-500'
+                          }`} />
+                        </div>
+                      )}
                     </div>
-                    <button className="absolute -bottom-1 -right-1 w-6 h-6 bg-gray-600 text-white rounded-full flex items-center justify-center hover:bg-gray-700 transition-colors">
-                      <PencilIcon className="h-3 w-3" />
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading || !isEditingProfile}
+                      className="absolute -bottom-1 -right-1 w-6 h-6 bg-gray-600 text-white rounded-full flex items-center justify-center hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {uploading ? (
+                        <div className="animate-spin h-3 w-3 border-2 border-white border-t-transparent rounded-full"></div>
+                      ) : (
+                        <PencilIcon className="h-3 w-3" />
+                      )}
                     </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarUpload}
+                      className="hidden"
+                    />
                   </div>
                   <div className="space-y-2">
                     <div>
@@ -163,12 +358,14 @@ export default function SettingsPage() {
                     </label>
                     <input
                       type="text"
-                      defaultValue={session?.user?.name || ''}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      disabled={!isEditingProfile}
                       className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                        isDarkMode 
-                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                        isDarkMode
+                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
-                      } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
+                      } focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed`}
                       placeholder="Enter display name"
                     />
                   </div>
@@ -181,13 +378,14 @@ export default function SettingsPage() {
                     </label>
                     <input
                       type="email"
-                      defaultValue={session?.user?.email || ''}
+                      value={email}
+                      disabled
                       className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                        isDarkMode 
-                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                        isDarkMode
+                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
-                      } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                      placeholder="Enter email address"
+                      } opacity-50 cursor-not-allowed`}
+                      placeholder="Email cannot be changed"
                     />
                   </div>
                 </div>
@@ -200,20 +398,35 @@ export default function SettingsPage() {
                   </label>
                   <textarea
                     rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    disabled={!isEditingProfile}
                     className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                      isDarkMode 
-                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                         : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
-                    } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
+                    } focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed`}
                     placeholder="Tell us about yourself..."
                   />
                 </div>
 
-                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
-                    Save Changes
-                  </button>
-                </div>
+                {profileSuccess && (
+                  <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-400 px-4 py-3 rounded-lg">
+                    Profile updated successfully!
+                  </div>
+                )}
+
+                {isEditingProfile && (
+                  <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                    <button
+                      onClick={handleProfileSave}
+                      disabled={updateProfileMutation.isPending}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -229,6 +442,30 @@ export default function SettingsPage() {
                 Security
               </h2>
 
+              {/* Two-Factor Authentication Link */}
+              <div className="mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className={`font-medium transition-colors duration-300 ${
+                      isDarkMode ? 'text-white' : 'text-gray-900'
+                    }`}>
+                      Two-Factor Authentication
+                    </h3>
+                    <p className={`text-sm transition-colors duration-300 ${
+                      isDarkMode ? 'text-gray-300' : 'text-gray-500'
+                    }`}>
+                      Add an extra layer of security to your account
+                    </p>
+                  </div>
+                  <Link
+                    href="/settings/security"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+                  >
+                    Manage
+                  </Link>
+                </div>
+              </div>
+
               <div className="space-y-4">
                 <div>
                   <label className={`block text-sm font-medium mb-2 transition-colors duration-300 ${
@@ -238,9 +475,11 @@ export default function SettingsPage() {
                   </label>
                   <input
                     type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
                     className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                      isDarkMode 
-                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                      isDarkMode
+                        ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                         : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
                     } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
                     placeholder="Enter current password"
@@ -256,9 +495,11 @@ export default function SettingsPage() {
                     </label>
                     <input
                       type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
                       className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                        isDarkMode 
-                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                        isDarkMode
+                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
                       } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
                       placeholder="Enter new password"
@@ -273,9 +514,11 @@ export default function SettingsPage() {
                     </label>
                     <input
                       type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
                       className={`w-full px-3 py-2 border rounded-md transition-colors duration-300 ${
-                        isDarkMode 
-                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' 
+                        isDarkMode
+                          ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                           : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
                       } focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
                       placeholder="Confirm new password"
@@ -283,9 +526,25 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
+                {passwordError && (
+                  <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-400 px-4 py-3 rounded-lg">
+                    {passwordError}
+                  </div>
+                )}
+
+                {passwordSuccess && (
+                  <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-400 px-4 py-3 rounded-lg">
+                    Password changed successfully!
+                  </div>
+                )}
+
                 <div className="pt-4">
-                  <button className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors">
-                    Change Password
+                  <button
+                    onClick={handlePasswordChange}
+                    disabled={changePasswordMutation.isPending}
+                    className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {changePasswordMutation.isPending ? 'Changing...' : 'Change Password'}
                   </button>
                 </div>
               </div>
@@ -396,10 +655,10 @@ export default function SettingsPage() {
                   </Link>
 
                   <Link
-                    href="/admin/services"
+                    href="/admin/services-config"
                     className={`p-4 border rounded-lg transition-colors duration-300 ${
-                      isDarkMode 
-                        ? 'border-gray-600 hover:bg-gray-700' 
+                      isDarkMode
+                        ? 'border-gray-600 hover:bg-gray-700'
                         : 'border-gray-200 hover:bg-gray-50'
                     }`}
                   >

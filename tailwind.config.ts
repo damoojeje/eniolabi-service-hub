@@ -16,12 +16,11 @@ const config: Config = {
         foreground: "var(--foreground)",
         // Apple HIG Design System Colors
         apple: {
-          primary: '#007AFF',      // iOS Blue
-          secondary: '#1D1D1F',    // Apple Dark Text
-          tertiary: '#86868B',     // Apple Secondary Text
-          background: '#F2F2F7',   // Apple Light Background
-          surface: '#FFFFFF',      // Apple Surface White
-          border: '#C6C6C8',       // Apple Border Color
+          primary: "var(--apple-primary)",
+          secondary: "var(--apple-secondary)",
+          background: "var(--apple-background)",
+          surface: "var(--apple-surface)",
+          border: "var(--apple-border)",
           success: '#34C759',      // Apple Green
           warning: '#FF9F0A',      // Apple Orange
           error: '#FF3B30',        // Apple Red

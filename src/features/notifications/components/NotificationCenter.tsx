@@ -3,7 +3,7 @@
  * Dropdown notification center with real-time updates
  */
 
-import React, { Fragment } from 'react'
+import React, { Fragment, useRef, useEffect, useState } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
 import { 
   XMarkIcon,
@@ -19,6 +19,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { BellIcon as BellIconSolid } from '@heroicons/react/24/solid'
 import { useNotifications } from '../hooks/useNotifications'
+import { VirtualizedNotificationList } from './VirtualizedNotificationList'
 import { NotificationItem } from './NotificationItem'
 import { NotificationFilters } from './NotificationFilters'
 import { type NotificationCenterProps } from '../types/notification.types'
@@ -42,7 +43,26 @@ export function NotificationCenter({ isOpen, onClose, maxHeight = 600 }: Notific
     clearFilters
   } = useNotifications()
 
-  const [showFilters, setShowFilters] = React.useState(false)
+  const [showFilters, setShowFilters] = useState(false)
+  const [listDimensions, setListDimensions] = useState({ width: 0, height: 0 })
+  const listContainerRef = useRef<HTMLDivElement>(null)
+
+  // Update list dimensions when container size changes
+  useEffect(() => {
+    if (!listContainerRef.current) return
+
+    const updateDimensions = () => {
+      const { width, height } = listContainerRef.current?.getBoundingClientRect() || { width: 0, height: 0 }
+      setListDimensions({ width, height })
+    }
+
+    updateDimensions()
+
+    const resizeObserver = new ResizeObserver(updateDimensions)
+    resizeObserver.observe(listContainerRef.current)
+
+    return () => resizeObserver.disconnect()
+  }, [isOpen])
 
   const handleBulkMarkRead = async () => {
     if (selectedIds.length > 0) {
@@ -207,7 +227,11 @@ export function NotificationCenter({ isOpen, onClose, maxHeight = 600 }: Notific
                 </div>
 
                 {/* Content */}
-                <div className="bg-white dark:bg-gray-800" style={{ maxHeight: maxHeight - 200, overflowY: 'auto' }}>
+                <div 
+                  ref={listContainerRef}
+                  className="bg-white dark:bg-gray-800" 
+                  style={{ height: maxHeight - 200 }}
+                >
                   {isLoadingNotifications ? (
                     <div className="flex items-center justify-center py-12">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -223,18 +247,15 @@ export function NotificationCenter({ isOpen, onClose, maxHeight = 600 }: Notific
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-gray-200 dark:divide-gray-700">
-                      {notifications.map((notification) => (
-                        <NotificationItem
-                          key={notification.id}
-                          notification={notification as any}
-                          isSelected={selectedIds.includes(notification.id)}
-                          onSelect={() => toggleSelection(notification.id)}
-                          onRead={markAsRead}
-                          onDelete={deleteNotification}
-                        />
-                      ))}
-                    </div>
+                    <VirtualizedNotificationList
+                      notifications={notifications as any}
+                      selectedIds={selectedIds}
+                      toggleSelection={toggleSelection}
+                      markAsRead={markAsRead}
+                      deleteNotification={deleteNotification}
+                      height={listDimensions.height}
+                      width={listDimensions.width}
+                    />
                   )}
                 </div>
 

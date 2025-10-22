@@ -6,7 +6,10 @@
     "dev": "next dev -p 3003",
     "build": "next build",
     "start": "next start -p 3003",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest --coverage"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -23,19 +26,25 @@
     "@trpc/react-query": "^11.5.0",
     "@trpc/server": "^11.5.0",
     "@types/jsonwebtoken": "^9.0.10",
+    "@types/lodash": "^4.17.20",
     "@upstash/ratelimit": "^2.0.6",
     "bcryptjs": "^3.0.2",
     "crypto-browserify": "^3.12.1",
     "date-fns": "^4.1.0",
     "jsonwebtoken": "^9.0.2",
+    "lodash": "^4.17.21",
     "next": "14.2.32",
     "next-auth": "^4.24.11",
     "node-fetch": "^3.3.2",
     "nodemailer": "^6.10.1",
+    "otplib": "^12.0.1",
     "prisma": "^6.14.0",
+    "qrcode": "^1.5.4",
     "querystring-es3": "^0.2.1",
     "react": "^18",
     "react-dom": "^18",
+    "react-window": "^2.2.0",
+    "react-window-infinite-loader": "^2.0.0",
     "recharts": "^3.1.2",
     "redis": "^5.8.2",
     "stream-browserify": "^3.0.0",
@@ -45,17 +54,25 @@
     "zod": "^4.1.1"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/nodemailer": "^7.0.1",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "@vitejs/plugin-react": "^5.0.4",
+    "@vitest/coverage-v8": "^3.2.4",
     "autoprefixer": "^10.4.21",
     "eslint": "^8",
     "eslint-config-next": "14.2.32",
-    "postcss": "^8",
+    "happy-dom": "^19.0.2",
+    "postcss": "^8.5.6",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.20.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

@@ -2,14 +2,15 @@ import { z } from 'zod'
 import { createTRPCRouter, protectedProcedure, adminProcedure } from '../trpc'
 import bcrypt from 'bcryptjs'
 import { Role } from '@prisma/client'
-import { 
-  findUserById, 
+import {
+  findUserById,
   findUserByUsernameOrEmail,
   errors,
   errorHelpers,
   commonSchemas,
   objectSchemas
 } from '@/shared'
+import { notifyProfileUpdate, notifyPasswordChange } from '@/lib/notificationHelper'
 
 export const usersRouter = createTRPCRouter({
   // Get current user profile
@@ -51,6 +52,18 @@ export const usersRouter = createTRPCRouter({
           newImage: updatedUser.image
         })
 
+        // Send profile update notification
+        const changes: string[] = []
+        if (input.name !== undefined) changes.push('name')
+        if (input.image !== undefined) changes.push('profile picture')
+
+        if (changes.length > 0) {
+          await notifyProfileUpdate({
+            userId: ctx.session.user.id,
+            changes
+          }).catch(console.error)
+        }
+
         return updatedUser
       } catch (error) {
         console.error('Failed to update profile:', error)
@@ -81,7 +94,7 @@ export const usersRouter = createTRPCRouter({
     .input(commonSchemas.id)
     .query(async ({ ctx, input }) => {
       const user = await ctx.db.user.findUnique({
-        where: { id: input },
+        where: { id: input.id },
         select: {
           id: true,
           username: true,
@@ -226,7 +239,7 @@ export const usersRouter = createTRPCRouter({
       const passwordHash = await bcrypt.hash(input.newPassword, 12)
 
       return ctx.db.user.update({
-        where: { id: input },
+        where: { id: input.id },
         data: {
           passwordHash,
           mustChangePassword: input.mustChangePassword,
@@ -250,7 +263,7 @@ export const usersRouter = createTRPCRouter({
       }
 
       return ctx.db.user.delete({
-        where: { id: input },
+        where: { id: input.id },
         select: {
           id: true,
           username: true,
@@ -360,7 +373,7 @@ export const usersRouter = createTRPCRouter({
 
       const newPasswordHash = await bcrypt.hash(input.newPassword, 12)
 
-      return ctx.db.user.update({
+      const result = await ctx.db.user.update({
         where: { id: ctx.session.user.id },
         data: {
           passwordHash: newPasswordHash,
@@ -372,6 +385,13 @@ export const usersRouter = createTRPCRouter({
           email: true,
         },
       })
+
+      // Send password change notification
+      await notifyPasswordChange({
+        userId: ctx.session.user.id
+      }).catch(console.error)
+
+      return result
     }),
 
   // Get user statistics (Admin only)

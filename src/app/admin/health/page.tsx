@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from 'react'
-import { 
+import {
   HeartIcon,
   ChartBarIcon,
   ExclamationTriangleIcon,
@@ -17,7 +17,7 @@ import {
   ShieldCheckIcon,
   BellAlertIcon
 } from '@heroicons/react/24/outline'
-import { 
+import {
   HeartIcon as HeartIconSolid,
   CheckCircleIcon as CheckCircleIconSolid,
   ExclamationTriangleIcon as ExclamationTriangleIconSolid,
@@ -25,6 +25,7 @@ import {
 } from '@heroicons/react/24/solid'
 import { useHealthMonitoring, useDashboardHealth } from '@/features/health-monitoring/hooks/useHealthMonitoring'
 import { useNotifications } from '@/contexts/NotificationContext'
+import MaintenanceScheduleModal from '@/components/modals/MaintenanceScheduleModal'
 
 type TabType = 'overview' | 'components' | 'incidents' | 'maintenance' | 'trends' | 'settings'
 
@@ -130,6 +131,17 @@ export default function AdminHealthPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
+              {/* Back Button */}
+              <button
+                onClick={() => window.history.back()}
+                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                title="Go back"
+              >
+                <svg className="w-6 h-6 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
               <div className="flex items-center space-x-3">
                 {getStatusIcon(overallStatus)}
                 <div>
@@ -137,12 +149,12 @@ export default function AdminHealthPage() {
                     System Health
                   </h1>
                   <p className={`text-sm font-medium ${getStatusColor(overallStatus)}`}>
-                    {overallStatus.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())} - 
+                    {overallStatus.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())} -
                     Score: {systemHealthScore}/100
                   </p>
                 </div>
               </div>
-              
+
               {isLoading && (
                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
               )}
@@ -311,9 +323,11 @@ export default function AdminHealthPage() {
           )}
 
           {activeTab === 'maintenance' && (
-            <MaintenanceView 
+            <MaintenanceView
               maintenanceWindows={maintenanceWindows}
               isLoading={isLoading}
+              onScheduleMaintenance={scheduleMaintenance}
+              onRefresh={refreshAllData}
             />
           )}
 
@@ -676,7 +690,19 @@ function IncidentsView({
   )
 }
 
-function MaintenanceView({ maintenanceWindows, isLoading }: { maintenanceWindows: any[], isLoading: boolean }) {
+function MaintenanceView({
+  maintenanceWindows,
+  isLoading,
+  onScheduleMaintenance,
+  onRefresh
+}: {
+  maintenanceWindows: any[]
+  isLoading: boolean
+  onScheduleMaintenance: any
+  onRefresh: () => void
+}) {
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false)
+
   if (isLoading) {
     return (
       <div className="animate-pulse space-y-4">
@@ -688,15 +714,19 @@ function MaintenanceView({ maintenanceWindows, isLoading }: { maintenanceWindows
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-medium text-gray-900 dark:text-white">
-          Maintenance Windows
-        </h2>
-        <button className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-          Schedule Maintenance
-        </button>
-      </div>
+    <>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-medium text-gray-900 dark:text-white">
+            Maintenance Windows
+          </h2>
+          <button
+            onClick={() => setShowMaintenanceModal(true)}
+            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            Schedule Maintenance
+          </button>
+        </div>
       
       {maintenanceWindows.length === 0 ? (
         <div className="text-center py-12">
@@ -742,7 +772,19 @@ function MaintenanceView({ maintenanceWindows, isLoading }: { maintenanceWindows
           ))}
         </div>
       )}
-    </div>
+      </div>
+
+      {/* Maintenance Schedule Modal */}
+      {showMaintenanceModal && (
+        <MaintenanceScheduleModal
+          onClose={() => setShowMaintenanceModal(false)}
+          onSuccess={() => {
+            setShowMaintenanceModal(false)
+            onRefresh()
+          }}
+        />
+      )}
+    </>
   )
 }
 
@@ -778,10 +820,10 @@ function TrendsView({
           <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
             Health Score Over Time
           </h3>
-          <div className="h-48 flex items-end space-x-2">
+          <div className="h-48 flex items-end space-x-2 overflow-x-auto pb-6">
             {healthTrends.slice(0, 24).map((trend, index) => (
-              <div key={index} className="flex-1 flex flex-col items-center">
-                <div 
+              <div key={index} className="flex-1 min-w-[30px] flex flex-col items-center">
+                <div
                   className={`w-full rounded-t ${
                     trend.overallHealth >= 95 ? 'bg-green-500' :
                     trend.overallHealth >= 80 ? 'bg-yellow-500' :
@@ -789,7 +831,7 @@ function TrendsView({
                   }`}
                   style={{ height: `${trend.overallHealth}%` }}
                 ></div>
-                <span className="text-xs text-gray-500 mt-1">
+                <span className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 whitespace-nowrap transform -rotate-45 origin-top-left">
                   {new Date(trend.timestamp).getHours()}:00
                 </span>
               </div>
@@ -801,17 +843,17 @@ function TrendsView({
           <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
             Response Time Trends
           </h3>
-          <div className="h-48 flex items-end space-x-2">
+          <div className="h-48 flex items-end space-x-2 overflow-x-auto pb-6">
             {healthTrends.slice(0, 24).map((trend, index) => {
               const maxResponseTime = Math.max(...healthTrends.map(t => t.responseTime))
               const height = maxResponseTime > 0 ? (trend.responseTime / maxResponseTime) * 100 : 0
               return (
-                <div key={index} className="flex-1 flex flex-col items-center">
-                  <div 
+                <div key={index} className="flex-1 min-w-[30px] flex flex-col items-center">
+                  <div
                     className="w-full bg-blue-500 rounded-t"
                     style={{ height: `${height}%` }}
                   ></div>
-                  <span className="text-xs text-gray-500 mt-1">
+                  <span className="text-[10px] text-gray-500 dark:text-gray-400 mt-1 whitespace-nowrap transform -rotate-45 origin-top-left">
                     {new Date(trend.timestamp).getHours()}:00
                   </span>
                 </div>
@@ -848,19 +890,163 @@ function TrendsView({
 }
 
 function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoading: boolean }) {
+  const [autoRefresh, setAutoRefresh] = useState(true)
+  const [refreshInterval, setRefreshInterval] = useState(30)
+  const [emailAlerts, setEmailAlerts] = useState(false)
+  const [slackAlerts, setSlackAlerts] = useState(false)
+
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-medium text-gray-900 dark:text-white">
         Health Monitoring Settings
       </h2>
-      
-      <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+
+      {/* Auto Refresh Settings */}
+      <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-6">
         <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
-          Monitoring Configuration
+          Auto Refresh
         </h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Health monitoring settings will be available in a future update.
-        </p>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Enable Auto Refresh
+              </label>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Automatically refresh health data at regular intervals
+              </p>
+            </div>
+            <button
+              onClick={() => setAutoRefresh(!autoRefresh)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                autoRefresh ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  autoRefresh ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {autoRefresh && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Refresh Interval (seconds)
+              </label>
+              <input
+                type="number"
+                min="10"
+                max="300"
+                value={refreshInterval}
+                onChange={(e) => setRefreshInterval(Number(e.target.value))}
+                className="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Alert Settings */}
+      <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-6">
+        <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
+          Alert Notifications
+        </h3>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Email Alerts
+              </label>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Receive email notifications for critical health issues
+              </p>
+            </div>
+            <button
+              onClick={() => setEmailAlerts(!emailAlerts)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                emailAlerts ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  emailAlerts ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div>
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Slack Alerts
+              </label>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Send notifications to Slack channel
+              </p>
+            </div>
+            <button
+              onClick={() => setSlackAlerts(!slackAlerts)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                slackAlerts ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  slackAlerts ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Thresholds */}
+      <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-6">
+        <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
+          Alert Thresholds
+        </h3>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Critical Health Score
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Trigger critical alert when health score falls below this value
+            </p>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              defaultValue="50"
+              className="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Warning Health Score
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Trigger warning alert when health score falls below this value
+            </p>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              defaultValue="80"
+              className="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <button className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+          Save Settings
+        </button>
       </div>
     </div>
   )

@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { trpc } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
+import debounce from 'lodash/debounce'
 
 interface Service {
   id: string
@@ -43,23 +44,24 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
 
   const { data: services, isLoading } = trpc.services.getAll.useQuery()
 
-  // Real dependency mapping based on service categories and infrastructure
-  const getServiceDependencies = (service: any): string[] => {
-    // Map real dependencies based on service categories
+  // Memoize service dependencies calculation
+  const getServiceDependencies = useCallback((service: any): string[] => {
+    if (!services) return []
+
     const dependencies: string[] = []
     
-    // Web services typically depend on databases
     if (['web', 'api', 'application'].includes(service.category?.toLowerCase())) {
-      const dbServices = services?.filter((s: any) => s.category?.toLowerCase() === 'database') || []
+      const dbServices = services.filter((s: any) => s.category?.toLowerCase() === 'database')
       if (dbServices?.length > 0) {
         dependencies.push(...dbServices.map((s: any) => s.id))
       }
     }
     
     return dependencies
-  }
+  }, [services])
 
-  const getServiceNodes = (): Node[] => {
+  // Memoize node positions and calculations
+  const nodes = useMemo(() => {
     if (!services || !Array.isArray(services)) return []
 
     return services.map((service: any, index: number) => ({
@@ -70,53 +72,28 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
       x: 100 + (index % 4) * 200,
       y: 100 + Math.floor(index / 4) * 150,
       dependencies: getServiceDependencies(service),
-      dependents: services?.filter((s: any) => getServiceDependencies(s).includes(service.id)).map((s: any) => s.id) || []
+      dependents: services.filter((s: any) => getServiceDependencies(s).includes(service.id)).map((s: any) => s.id)
     }))
-  }
+  }, [services, getServiceDependencies])
 
-  const getConnections = (nodes: Node[]): Connection[] => {
-    const connections: Connection[] = []
+  // Memoize connections
+  const connections = useMemo(() => {
+    const result: Connection[] = []
     
     nodes.forEach(node => {
       node.dependencies.forEach(depId => {
         if (nodes.find(n => n.id === depId)) {
-          connections.push({ from: depId, to: node.id })
+          result.push({ from: depId, to: node.id })
         }
       })
     })
     
-    return connections
-  }
+    return result
+  }, [nodes])
 
-  const getStatusColor = (status: string, alpha = 1) => {
-    switch (status) {
-      case 'ONLINE': return `rgba(34, 197, 94, ${alpha})`
-      case 'WARNING': return `rgba(251, 191, 36, ${alpha})`
-      case 'ERROR': return `rgba(239, 68, 68, ${alpha})`
-      case 'OFFLINE': return `rgba(107, 114, 128, ${alpha})`
-      default: return `rgba(107, 114, 128, ${alpha})`
-    }
-  }
-
-  const drawDependencyMap = () => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    const nodes = getServiceNodes()
-    const connections = getConnections(nodes)
-
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-
-    // Set canvas background
-    ctx.fillStyle = isDarkMode ? '#111827' : '#f9fafb'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    // Filter connections based on view mode and selected service
-    const filteredConnections = connections.filter(conn => {
+  // Memoize filtered connections based on view mode
+  const filteredConnections = useMemo(() => {
+    return connections.filter(conn => {
       if (selectedService) {
         switch (viewMode) {
           case 'dependencies':
@@ -129,95 +106,145 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
       }
       return true
     })
+  }, [connections, selectedService, viewMode])
 
-    // Draw connections
-    filteredConnections.forEach(conn => {
-      const fromNode = nodes.find(n => n.id === conn.from)
-      const toNode = nodes.find(n => n.id === conn.to)
-      
-      if (fromNode && toNode) {
-        ctx.strokeStyle = isDarkMode ? '#6b7280' : '#9ca3af'
-        ctx.lineWidth = 2
-        ctx.setLineDash([5, 5])
-        
-        // Draw arrow
-        ctx.beginPath()
-        ctx.moveTo(fromNode.x + 30, fromNode.y + 30)
-        ctx.lineTo(toNode.x + 30, toNode.y + 30)
-        ctx.stroke()
-        
-        // Draw arrowhead
-        const angle = Math.atan2(toNode.y - fromNode.y, toNode.x - fromNode.x)
-        const headlen = 10
-        ctx.setLineDash([])
-        ctx.beginPath()
-        ctx.moveTo(toNode.x + 30, toNode.y + 30)
-        ctx.lineTo(toNode.x + 30 - headlen * Math.cos(angle - Math.PI / 6), toNode.y + 30 - headlen * Math.sin(angle - Math.PI / 6))
-        ctx.moveTo(toNode.x + 30, toNode.y + 30)
-        ctx.lineTo(toNode.x + 30 - headlen * Math.cos(angle + Math.PI / 6), toNode.y + 30 - headlen * Math.sin(angle + Math.PI / 6))
-        ctx.stroke()
-      }
-    })
+  // Memoize selected node
+  const selectedNode = useMemo(() => 
+    nodes.find(n => n.id === selectedService),
+    [nodes, selectedService]
+  )
 
-    // Draw nodes
-    nodes.forEach(node => {
-      const isHighlighted = selectedService === node.id
-      const opacity = selectedService && !isHighlighted && viewMode !== 'all' ? 0.3 : 1
+  // Memoize status color function
+  const getStatusColor = useCallback((status: string, alpha = 1) => {
+    switch (status) {
+      case 'ONLINE': return `rgba(34, 197, 94, ${alpha})`
+      case 'WARNING': return `rgba(251, 191, 36, ${alpha})`
+      case 'ERROR': return `rgba(239, 68, 68, ${alpha})`
+      case 'OFFLINE': return `rgba(107, 114, 128, ${alpha})`
+      default: return `rgba(107, 114, 128, ${alpha})`
+    }
+  }, [])
 
-      // Draw node circle
-      ctx.fillStyle = getStatusColor(node.status, opacity)
-      ctx.beginPath()
-      ctx.arc(node.x + 30, node.y + 30, 25, 0, 2 * Math.PI)
-      ctx.fill()
-
-      // Draw node border
-      ctx.strokeStyle = isHighlighted ? '#3b82f6' : (isDarkMode ? '#374151' : '#d1d5db')
-      ctx.lineWidth = isHighlighted ? 3 : 2
-      ctx.stroke()
-
-      // Draw icon
-      ctx.fillStyle = isDarkMode ? '#ffffff' : '#000000'
-      ctx.font = '20px Arial'
-      ctx.textAlign = 'center'
-      ctx.fillText(node.icon, node.x + 30, node.y + 37)
-
-      // Draw label
-      ctx.fillStyle = isDarkMode ? '#ffffff' : '#111827'
-      ctx.font = '12px Arial'
-      ctx.textAlign = 'center'
-      const text = node.name.length > 12 ? node.name.substring(0, 12) + '...' : node.name
-      ctx.fillText(text, node.x + 30, node.y + 70, opacity)
-    })
-  }
-
-  const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+  // Optimized canvas drawing with requestAnimationFrame
+  const drawDependencyMap = useCallback(() => {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const rect = canvas.getBoundingClientRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
 
-    const nodes = getServiceNodes()
-    const clickedNode = nodes.find(node => {
-      const distance = Math.sqrt((x - (node.x + 30)) ** 2 + (y - (node.y + 30)) ** 2)
-      return distance <= 25
-    })
+    // Use requestAnimationFrame for smooth rendering
+    requestAnimationFrame(() => {
+      // Clear canvas
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-    if (clickedNode) {
-      setSelectedService(selectedService === clickedNode.id ? null : clickedNode.id)
-      addToast({
-        type: 'info',
-        title: `Service ${selectedService === clickedNode.id ? 'deselected' : 'selected'}`,
-        message: selectedService === clickedNode.id ? '' : `Viewing dependencies for ${clickedNode.name}`,
-        duration: 3000
+      // Set canvas background
+      ctx.fillStyle = isDarkMode ? '#111827' : '#f9fafb'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      // Draw connections
+      filteredConnections.forEach(conn => {
+        const fromNode = nodes.find(n => n.id === conn.from)
+        const toNode = nodes.find(n => n.id === conn.to)
+        
+        if (fromNode && toNode) {
+          ctx.strokeStyle = isDarkMode ? '#6b7280' : '#9ca3af'
+          ctx.lineWidth = 2
+          ctx.setLineDash([5, 5])
+          
+          // Draw arrow
+          ctx.beginPath()
+          ctx.moveTo(fromNode.x + 30, fromNode.y + 30)
+          ctx.lineTo(toNode.x + 30, toNode.y + 30)
+          ctx.stroke()
+          
+          // Draw arrowhead
+          const angle = Math.atan2(toNode.y - fromNode.y, toNode.x - fromNode.x)
+          const headlen = 10
+          ctx.setLineDash([])
+          ctx.beginPath()
+          ctx.moveTo(toNode.x + 30, toNode.y + 30)
+          ctx.lineTo(toNode.x + 30 - headlen * Math.cos(angle - Math.PI / 6), toNode.y + 30 - headlen * Math.sin(angle - Math.PI / 6))
+          ctx.moveTo(toNode.x + 30, toNode.y + 30)
+          ctx.lineTo(toNode.x + 30 - headlen * Math.cos(angle + Math.PI / 6), toNode.y + 30 - headlen * Math.sin(angle + Math.PI / 6))
+          ctx.stroke()
+        }
       })
-    }
-  }
 
+      // Draw nodes
+      nodes.forEach(node => {
+        const isHighlighted = selectedService === node.id
+        const opacity = selectedService && !isHighlighted && viewMode !== 'all' ? 0.3 : 1
+
+        // Draw node circle
+        ctx.fillStyle = getStatusColor(node.status, opacity)
+        ctx.beginPath()
+        ctx.arc(node.x + 30, node.y + 30, 25, 0, 2 * Math.PI)
+        ctx.fill()
+
+        // Draw node border
+        ctx.strokeStyle = isHighlighted ? '#3b82f6' : (isDarkMode ? '#374151' : '#d1d5db')
+        ctx.lineWidth = isHighlighted ? 3 : 2
+        ctx.stroke()
+
+        // Draw icon
+        ctx.fillStyle = isDarkMode ? '#ffffff' : '#000000'
+        ctx.font = '20px Arial'
+        ctx.textAlign = 'center'
+        ctx.fillText(node.icon, node.x + 30, node.y + 37)
+
+        // Draw label
+        ctx.fillStyle = isDarkMode ? '#ffffff' : '#111827'
+        ctx.font = '12px Arial'
+        ctx.textAlign = 'center'
+        const text = node.name.length > 12 ? node.name.substring(0, 12) + '...' : node.name
+        ctx.fillText(text, node.x + 30, node.y + 70, opacity)
+      })
+    })
+  }, [nodes, filteredConnections, selectedService, viewMode, isDarkMode, getStatusColor])
+
+  // Debounced canvas click handler
+  const handleCanvasClick = useCallback(
+    debounce((event: React.MouseEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+
+      const rect = canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const y = event.clientY - rect.top
+
+      const clickedNode = nodes.find(node => {
+        const distance = Math.sqrt((x - (node.x + 30)) ** 2 + (y - (node.y + 30)) ** 2)
+        return distance <= 25
+      })
+
+      if (clickedNode) {
+        setSelectedService(selectedService === clickedNode.id ? null : clickedNode.id)
+        addToast({
+          type: 'info',
+          title: `Service ${selectedService === clickedNode.id ? 'deselected' : 'selected'}`,
+          message: selectedService === clickedNode.id ? '' : `Viewing dependencies for ${clickedNode.name}`,
+          duration: 3000
+        })
+      }
+    }, 100),
+    [nodes, selectedService, addToast]
+  )
+
+  // Optimized view mode change handler
+  const handleViewModeChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    setViewMode(e.target.value as 'dependencies' | 'dependents' | 'all')
+  }, [])
+
+  // Clear selection handler
+  const handleClearSelection = useCallback(() => {
+    setSelectedService(null)
+  }, [])
+
+  // Effect for canvas drawing
   useEffect(() => {
     drawDependencyMap()
-  }, [services, selectedService, viewMode, isDarkMode])
+  }, [drawDependencyMap])
 
   if (isLoading) {
     return (
@@ -229,9 +256,6 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
       </div>
     )
   }
-
-  const nodes = getServiceNodes()
-  const selectedNode = nodes.find(n => n.id === selectedService)
 
   return (
     <div className={`rounded-xl p-6 shadow-lg ${isDarkMode ? 'bg-gray-800' : 'bg-white'}`}>
@@ -249,7 +273,7 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
               </span>
               <select
                 value={viewMode}
-                onChange={(e) => setViewMode(e.target.value as any)}
+                onChange={handleViewModeChange}
                 className={`text-sm rounded border px-2 py-1 ${
                   isDarkMode 
                     ? 'bg-gray-700 border-gray-600 text-white' 
@@ -264,7 +288,7 @@ export default function ServiceDependencyMap({ isDarkMode }: ServiceDependencyMa
           )}
           
           <button
-            onClick={() => setSelectedService(null)}
+            onClick={handleClearSelection}
             className={`text-sm px-3 py-1 rounded transition-colors ${
               isDarkMode 
                 ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' 

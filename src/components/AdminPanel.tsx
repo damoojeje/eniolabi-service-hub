@@ -3,6 +3,7 @@
 import React from 'react'
 import { useAdmin } from '@/contexts/AdminContext'
 import { useSession } from 'next-auth/react'
+import { useTheme } from '@/contexts/ThemeContext'
 import {
   XMarkIcon,
   CogIcon,
@@ -15,20 +16,15 @@ import {
   WrenchScrewdriverIcon,
   SignalIcon,
 } from '@heroicons/react/24/outline'
-import ServiceTemplates from './admin/ServiceTemplates'
-import ServiceGroups from './admin/ServiceGroups'
-import BulkOperations from './admin/BulkOperations'
 import IncidentManagement from './admin/IncidentManagement'
 import MaintenanceWindows from './admin/MaintenanceWindows'
 import ReportGeneration from './admin/ReportGeneration'
-import NotificationRules from './admin/NotificationRules'
-import UserAnalytics from './admin/UserAnalytics'
-import SystemConfiguration from './admin/SystemConfiguration'
-import RealTimeMonitor from './admin/RealTimeMonitor'
 
 export default function AdminPanel() {
   const { isOpen, activeSection, setActiveSection, closePanel } = useAdmin()
   const { data: session } = useSession()
+  const { theme } = useTheme()
+  const isDarkMode = theme === 'dark'
 
   // Only show to admin users
   if (!session || session.user.role !== 'ADMIN') {
@@ -41,14 +37,6 @@ export default function AdminPanel() {
 
   const menuItems = [
     {
-      category: 'Service Management',
-      items: [
-        { id: 'service-templates', label: 'Templates', icon: DocumentTextIcon },
-        { id: 'service-groups', label: 'Groups', icon: ServerIcon },
-        { id: 'bulk-operations', label: 'Bulk Operations', icon: CogIcon },
-      ]
-    },
-    {
       category: 'Incident & Health',
       items: [
         { id: 'incidents', label: 'Active Incidents', icon: ExclamationTriangleIcon },
@@ -60,62 +48,28 @@ export default function AdminPanel() {
       items: [
         { id: 'reports', label: 'Generate Reports', icon: DocumentTextIcon },
       ]
-    },
-    {
-      category: 'Notifications',
-      items: [
-        { id: 'notification-rules', label: 'Automation Rules', icon: BellIcon },
-      ]
-    },
-    {
-      category: 'User Management',
-      items: [
-        { id: 'user-analytics', label: 'Analytics', icon: ChartBarIcon },
-      ]
-    },
-    {
-      category: 'System Settings',
-      items: [
-        { id: 'system-config', label: 'Configuration', icon: CogIcon },
-      ]
-    },
-    {
-      category: 'Real-time Monitor',
-      items: [
-        { id: 'real-time-events', label: 'Live Events', icon: SignalIcon },
-      ]
     }
   ]
 
   const renderContent = () => {
     switch (activeSection) {
-      case 'service-templates':
-        return <ServiceTemplates />
-      case 'service-groups':
-        return <ServiceGroups />
-      case 'bulk-operations':
-        return <BulkOperations />
       case 'incidents':
         return <IncidentManagement />
       case 'maintenance':
         return <MaintenanceWindows />
       case 'reports':
         return <ReportGeneration />
-      case 'notification-rules':
-        return <NotificationRules />
-      case 'user-analytics':
-        return <UserAnalytics />
-      case 'system-config':
-        return <SystemConfiguration />
-      case 'real-time-events':
-        return <RealTimeMonitor />
       default:
         return (
           <div className="p-6">
-            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
+            <h2 className={`text-2xl font-bold mb-4 transition-colors duration-300 ${
+              isDarkMode ? 'text-white' : 'text-gray-900'
+            }`}>
               Admin Control Panel
             </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
+            <p className={`mb-6 transition-colors duration-300 ${
+              isDarkMode ? 'text-gray-400' : 'text-gray-600'
+            }`}>
               Select a section from the sidebar to manage your system.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -123,10 +77,18 @@ export default function AdminPanel() {
                 <button
                   key={item.id}
                   onClick={() => setActiveSection(item.id as any)}
-                  className="p-4 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow text-left"
+                  className={`p-4 rounded-lg shadow-sm border hover:shadow-md transition-all duration-300 text-left ${
+                    isDarkMode 
+                      ? 'bg-gray-800 border-gray-700 hover:bg-gray-700' 
+                      : 'bg-white border-gray-200 hover:bg-gray-50'
+                  }`}
                 >
-                  <item.icon className="w-6 h-6 text-blue-600 dark:text-blue-400 mb-2" />
-                  <div className="font-medium text-gray-900 dark:text-white">{item.label}</div>
+                  <item.icon className={`w-6 h-6 mb-2 transition-colors duration-300 ${
+                    isDarkMode ? 'text-blue-400' : 'text-blue-600'
+                  }`} />
+                  <div className={`font-medium transition-colors duration-300 ${
+                    isDarkMode ? 'text-white' : 'text-gray-900'
+                  }`}>{item.label}</div>
                 </button>
               ))}
             </div>
@@ -136,25 +98,37 @@ export default function AdminPanel() {
   }
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex">
+    <div className="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex">
       {/* Sidebar */}
-      <div className="w-80 bg-white dark:bg-gray-900 shadow-xl overflow-y-auto">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+      <div className={`w-80 shadow-xl overflow-y-auto transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-900' : 'bg-white'
+      }`}>
+        <div className={`p-4 border-b flex items-center justify-between transition-colors duration-300 ${
+          isDarkMode ? 'border-gray-700' : 'border-gray-200'
+        }`}>
+          <h2 className={`text-lg font-semibold transition-colors duration-300 ${
+            isDarkMode ? 'text-white' : 'text-gray-900'
+          }`}>
             🛠️ Admin Panel
           </h2>
           <button
             onClick={closePanel}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+            className={`p-2 rounded-lg transition-colors duration-300 ${
+              isDarkMode 
+                ? 'hover:bg-gray-800 text-gray-400 hover:text-gray-300' 
+                : 'hover:bg-gray-100 text-gray-500 hover:text-gray-700'
+            }`}
           >
-            <XMarkIcon className="w-5 h-5 text-gray-500" />
+            <XMarkIcon className="w-5 h-5" />
           </button>
         </div>
 
         <nav className="p-4 space-y-6">
           {menuItems.map(category => (
             <div key={category.category}>
-              <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+              <h3 className={`text-xs font-semibold uppercase tracking-wider mb-2 transition-colors duration-300 ${
+                isDarkMode ? 'text-gray-400' : 'text-gray-500'
+              }`}>
                 {category.category}
               </h3>
               <div className="space-y-1">
@@ -162,10 +136,14 @@ export default function AdminPanel() {
                   <button
                     key={item.id}
                     onClick={() => setActiveSection(item.id as any)}
-                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors ${
+                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all duration-300 ${
                       activeSection === item.id
-                        ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                        ? isDarkMode
+                          ? 'bg-blue-900/20 text-blue-300'
+                          : 'bg-blue-50 text-blue-700'
+                        : isDarkMode
+                          ? 'text-gray-300 hover:bg-gray-800'
+                          : 'text-gray-700 hover:bg-gray-50'
                     }`}
                   >
                     <item.icon className="w-4 h-4" />
@@ -179,7 +157,9 @@ export default function AdminPanel() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 bg-gray-50 dark:bg-gray-900 overflow-y-auto">
+      <div className={`flex-1 overflow-y-auto transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-900' : 'bg-gray-50'
+      }`}>
         {renderContent()}
       </div>
     </div>

@@ -18,6 +18,7 @@ build/
 .env.production.local
 .env.production
 .env.docker
+env.production.secure
 
 # PM2 configuration with secrets
 ecosystem.config.js

@@ -19,17 +19,21 @@ import {
   ClockIcon
 } from '@heroicons/react/24/outline'
 import { UserTableProps, User } from '../types/user.types'
+import { addCacheBusting, fixLocalhostUrl } from '@/shared/imageUtils'
 
-export function UserTable({ 
-  users, 
-  isLoading, 
-  onEdit, 
-  onDelete, 
-  onResetPassword 
+export function UserTable({
+  users,
+  isLoading,
+  onEdit,
+  onDelete,
+  onResetPassword,
+  onBulkDelete,
+  currentUserId
 }: UserTableProps) {
   const [sortField, setSortField] = useState<keyof User>('createdAt')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   const [filter, setFilter] = useState('')
+  const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
 
   const handleSort = (field: keyof User) => {
     if (field === sortField) {
@@ -37,6 +41,34 @@ export function UserTable({
     } else {
       setSortField(field)
       setSortDirection('asc')
+    }
+  }
+
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const selectableUsers = filteredAndSortedUsers
+        .filter(user => user.id !== currentUserId)
+        .map(user => user.id)
+      setSelectedUsers(new Set(selectableUsers))
+    } else {
+      setSelectedUsers(new Set())
+    }
+  }
+
+  const handleSelectUser = (userId: string, checked: boolean) => {
+    const newSelected = new Set(selectedUsers)
+    if (checked) {
+      newSelected.add(userId)
+    } else {
+      newSelected.delete(userId)
+    }
+    setSelectedUsers(newSelected)
+  }
+
+  const handleBulkDelete = () => {
+    if (selectedUsers.size > 0 && onBulkDelete) {
+      onBulkDelete(Array.from(selectedUsers))
+      setSelectedUsers(new Set())
     }
   }
 
@@ -105,9 +137,20 @@ export function UserTable({
       {/* Table Header with Search */}
       <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Users ({filteredAndSortedUsers.length})
-          </h2>
+          <div className="flex items-center gap-4">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Users ({filteredAndSortedUsers.length})
+            </h2>
+            {selectedUsers.size > 0 && (
+              <button
+                onClick={handleBulkDelete}
+                className="inline-flex items-center px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors duration-200"
+              >
+                <TrashIcon className="w-4 h-4 mr-1.5" />
+                Delete Selected ({selectedUsers.size})
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-4">
             <input
               type="text"
@@ -131,7 +174,15 @@ export function UserTable({
         <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
           <thead className="bg-gray-50 dark:bg-gray-700">
             <tr>
-              <th 
+              <th className="px-4 py-3 text-left">
+                <input
+                  type="checkbox"
+                  checked={selectedUsers.size > 0 && selectedUsers.size === filteredAndSortedUsers.filter(u => u.id !== currentUserId).length}
+                  onChange={(e) => handleSelectAll(e.target.checked)}
+                  className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                />
+              </th>
+              <th
                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600"
                 onClick={() => handleSort('username')}
               >
@@ -181,10 +232,30 @@ export function UserTable({
           <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             {filteredAndSortedUsers.map((user) => (
               <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-150">
+                <td className="px-4 py-4">
+                  {user.id !== currentUserId ? (
+                    <input
+                      type="checkbox"
+                      checked={selectedUsers.has(user.id)}
+                      onChange={(e) => handleSelectUser(user.id, e.target.checked)}
+                      className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+                    />
+                  ) : (
+                    <div className="w-4 h-4" />
+                  )}
+                </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                      <UserIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                    <div className="w-10 h-10 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden flex items-center justify-center">
+                      {user.image ? (
+                        <img
+                          src={addCacheBusting(fixLocalhostUrl(user.image)) || user.image}
+                          alt={`${user.name || user.username}'s profile`}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <UserIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                      )}
                     </div>
                     <div className="ml-4">
                       <div className="text-sm font-medium text-gray-900 dark:text-white">

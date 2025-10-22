@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import IncidentResponseSystem from '@/components/IncidentResponseSystem'
 import AppleClock from '@/components/ui/AppleClock'
+import { useTheme } from '@/contexts/ThemeContext'
 
 export default function IncidentsPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
-  const [isDarkMode, setIsDarkMode] = useState(false)
+  const { theme, toggleTheme } = useTheme()
+  const isDarkMode = theme === 'dark'
 
   // Redirect if not admin or power user
   if (status === 'loading') {
@@ -50,7 +52,7 @@ export default function IncidentsPage() {
 
             <div className="flex items-center space-x-3">
               <button
-                onClick={() => setIsDarkMode(!isDarkMode)}
+                onClick={toggleTheme}
                 className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
                 title="Toggle theme"
               >

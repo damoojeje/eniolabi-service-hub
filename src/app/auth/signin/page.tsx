@@ -53,6 +53,15 @@ export default function SignIn() {
       // Check session and redirect based on role
       const session = await getSession()
       if (session?.user) {
+        // Check if user has 2FA enabled
+        const userWithTwoFactor = session.user as any
+        if (userWithTwoFactor.twoFactorEnabled) {
+          // Redirect to 2FA verification
+          router.push(`/auth/verify-2fa?userId=${session.user.id}`)
+          return
+        }
+
+        // No 2FA, proceed with normal redirect
         switch (session.user.role) {
           case 'ADMIN':
             router.push('/dashboard?welcome=admin')
