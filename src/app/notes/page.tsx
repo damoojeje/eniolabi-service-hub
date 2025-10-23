@@ -9,7 +9,7 @@ import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
-import { 
+import {
   PlusIcon,
   DocumentTextIcon,
   ExclamationTriangleIcon
@@ -18,6 +18,7 @@ import { useNotes } from '@/features/notes/hooks/useNotes'
 import { NotesList } from '@/features/notes/components/NotesList'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { NotesFilters } from '@/features/notes/types/note.types'
+import BackButton from '@/components/navigation/BackButton'
 
 export default function NotesPage() {
   const router = useRouter()
@@ -130,22 +131,9 @@ export default function NotesPage() {
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-12">
         {/* Header with Apple Design Philosophy */}
         <div className="mb-8">
-          {/* Back Button - Apple Style */}
+          {/* Back Button */}
           <div className="mb-6">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-200 group"
-            >
-              <svg 
-                className="w-4 h-4 mr-2 transform group-hover:-translate-x-1 transition-transform duration-200" 
-                fill="none" 
-                stroke="currentColor" 
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-              </svg>
-              Back to Dashboard
-            </Link>
+            <BackButton variant="minimal" />
           </div>
           
           <div className="flex items-center justify-between">

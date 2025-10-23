@@ -10,9 +10,9 @@ import { trpc } from '@/lib/trpc'
 import {
   UserIcon,
   CogIcon,
-  ArrowLeftIcon,
   PencilIcon
 } from '@heroicons/react/24/outline'
+import BackButton from '@/components/navigation/BackButton'
 
 export default function SettingsPage() {
   const { data: session, status, update } = useSession()
@@ -232,16 +232,7 @@ export default function SettingsPage() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <button
-                onClick={() => router.push('/dashboard')}
-                className={`p-2 rounded-lg transition-colors duration-300 ${
-                  isDarkMode 
-                    ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                <ArrowLeftIcon className="h-5 w-5" />
-              </button>
+              <BackButton variant="icon-only" label="Back to Dashboard" />
               <div>
                 <h1 className={`text-2xl font-bold transition-colors duration-300 ${
                   isDarkMode ? 'text-white' : 'text-gray-900'
