@@ -280,19 +280,23 @@ export default function DashboardPage() {
       <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-100 dark:border-gray-700 sticky top-0 z-10 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center h-20">
-            {/* Left: Logo and Title */}
-            <div className="flex items-center space-x-3 animate-fade-in">
-              <Image 
-                src="/logo.svg" 
-                alt="Eniolabi Logo" 
-                width={32} 
-                height={32} 
-                className="rounded-lg"
+            {/* Left: Logo and Title - Clickable Homepage Link */}
+            <Link
+              href="/"
+              className="flex items-center space-x-3 animate-fade-in cursor-pointer group transition-all duration-300 hover:opacity-80"
+              title="Go to Homepage"
+            >
+              <Image
+                src="/logo.svg"
+                alt="Eniolabi Logo"
+                width={32}
+                height={32}
+                className="rounded-lg group-hover:scale-110 transition-transform duration-300"
               />
-              <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
                 Service Hub
               </h1>
-            </div>
+            </Link>
             
             {/* Center: Date and Time - Full Width */}
             <div className="flex-1 flex flex-col items-center space-y-1 animate-fade-in-delay-1">
