@@ -36,8 +36,6 @@ model User {
   assignedIncidents Incident[] @relation("IncidentAssignee")
   createdMaintenanceWindows MaintenanceWindow[] @relation("MaintenanceCreator")
   createdNotificationRules NotificationRule[] @relation("NotificationRuleCreator")
-  avatars UserAvatar[]
-
   @@map("users")
 }
 
@@ -318,17 +316,4 @@ enum AuditAction {
   TWO_FACTOR_DISABLED
   SESSION_TERMINATED
   PERMISSION_CHANGE
-}
-model UserAvatar {
-  id        String   @id @default(cuid())
-  userId    String
-  filename  String
-  url       String
-  isActive  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  @@index([userId])
-  @@map("user_avatars")
 }
