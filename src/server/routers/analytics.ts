@@ -244,9 +244,16 @@ export const analyticsRouter = createTRPCRouter({
         const currentStatus = checks.length > 0 ? checks[0].status : 'OFFLINE'
         const lastChecked = checks.length > 0 ? checks[0].checkedAt : new Date()
 
+        // Calculate health score (weighted average)
+        const uptimeScore = uptime
+        const responseScore = avgResponseTime < 1000 ? 100 : Math.max(0, 100 - (avgResponseTime - 1000) / 100)
+        const errorScore = 100 - errorRate
+        const healthScore = Math.round((uptimeScore * 0.4) + (responseScore * 0.3) + (errorScore * 0.3))
+
         return {
           serviceId: service.id,
           serviceName: service.name,
+          category: service.category || 'web',
           timeRange,
           uptime: Math.round(uptime * 100) / 100,
           avgResponseTime: Math.round(avgResponseTime),
@@ -259,7 +266,8 @@ export const analyticsRouter = createTRPCRouter({
           errorRate: Math.round(errorRate * 100) / 100,
           availability: uptime, // Same as uptime for now
           lastChecked,
-          currentStatus
+          currentStatus,
+          healthScore
         }
       })
 
@@ -343,10 +351,10 @@ export const analyticsRouter = createTRPCRouter({
           const onlineCount = bucketData.filter(d => d.status === 'ONLINE').length
           const totalCount = bucketData.length
           const uptimePercent = totalCount > 0 ? (onlineCount / totalCount) * 100 : 0
-          
+
           timeSeriesData.uptime.push({
-            timestamp: bucketStart,
-            value: Math.round(uptimePercent * 100) / 100
+            timestamp: bucketStart.toISOString(),
+            uptime: Math.round(uptimePercent * 100) / 100
           })
         }
 
@@ -354,14 +362,14 @@ export const analyticsRouter = createTRPCRouter({
           const validResponseTimes = bucketData
             .filter(d => d.responseTime !== null)
             .map(d => d.responseTime as number)
-          
+
           const avgResponseTime = validResponseTimes.length > 0
             ? validResponseTimes.reduce((sum, rt) => sum + rt, 0) / validResponseTimes.length
             : 0
 
           timeSeriesData.response_time.push({
-            timestamp: bucketStart,
-            value: Math.round(avgResponseTime),
+            timestamp: bucketStart.toISOString(),
+            responseTime: Math.round(avgResponseTime),
             status: bucketData.length > 0 ? bucketData[bucketData.length - 1].status : 'OFFLINE'
           })
         }
@@ -534,9 +542,13 @@ export const analyticsRouter = createTRPCRouter({
           ? validResponseTimes.reduce((sum, rt) => sum + rt, 0) / validResponseTimes.length
           : 0
 
+        const currentStatus = checks.length > 0 ? checks[0].status : 'OFFLINE'
+
         return {
           serviceId: service.id,
           serviceName: service.name,
+          category: service.category || 'web',
+          currentStatus,
           uptime,
           avgResponseTime,
           errorRate
@@ -546,16 +558,16 @@ export const analyticsRouter = createTRPCRouter({
       return metrics.map(metric => ({
         serviceId: metric.serviceId,
         serviceName: metric.serviceName,
-        category: 'web', // Default category - could be enhanced with service category
+        category: metric.category,
         currentStatus: metric.currentStatus,
-        uptime: metric.uptime,
-        downtime: 100 - metric.uptime,
-        avgResponseTime: metric.avgResponseTime,
+        uptime: Math.round(metric.uptime * 100) / 100,
+        downtime: Math.round((100 - metric.uptime) * 100) / 100,
+        avgResponseTime: Math.round(metric.avgResponseTime),
         lastIncident: null, // Placeholder
         incidentCount: 0, // Placeholder
-        slaCompliance: metric.uptime, // Simplified SLA
+        slaCompliance: Math.round(metric.uptime * 100) / 100,
         healthScore: Math.round(
-          (metric.uptime * 0.4) + 
+          (metric.uptime * 0.4) +
           ((metric.avgResponseTime < 1000 ? 100 : Math.max(0, 100 - (metric.avgResponseTime - 1000) / 100)) * 0.3) +
           ((100 - metric.errorRate) * 0.3)
         )
