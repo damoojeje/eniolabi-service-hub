@@ -15,7 +15,8 @@ import {
   CogIcon,
   ServerIcon,
   ShieldCheckIcon,
-  BellAlertIcon
+  BellAlertIcon,
+  ArrowPathIcon
 } from '@heroicons/react/24/outline'
 import {
   HeartIcon as HeartIconSolid,
@@ -26,6 +27,7 @@ import {
 import { useHealthMonitoring, useDashboardHealth } from '@/features/health-monitoring/hooks/useHealthMonitoring'
 import { useNotifications } from '@/contexts/NotificationContext'
 import MaintenanceScheduleModal from '@/components/modals/MaintenanceScheduleModal'
+import BackButton from '@/components/navigation/BackButton'
 
 type TabType = 'overview' | 'components' | 'incidents' | 'maintenance' | 'trends' | 'settings'
 
@@ -131,16 +133,9 @@ export default function AdminHealthPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              {/* Back Button */}
-              <button
-                onClick={() => window.history.back()}
-                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                title="Go back"
-              >
-                <svg className="w-6 h-6 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
+              <BackButton href="/admin" label="Back to Admin" variant="minimal" />
+
+              <div className="h-6 border-l border-gray-300 dark:border-gray-600"></div>
 
               <div className="flex items-center space-x-3">
                 {getStatusIcon(overallStatus)}
@@ -1051,6 +1046,3 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
     </div>
   )
 }
-
-// Import the missing ArrowPathIcon
-import { ArrowPathIcon } from '@heroicons/react/24/outline'

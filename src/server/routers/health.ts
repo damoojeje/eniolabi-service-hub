@@ -144,6 +144,28 @@ export const healthRouter = createTRPCRouter({
       else if (healthScore >= 50) overallStatus = 'PARTIAL_OUTAGE'
       else overallStatus = 'MAJOR_OUTAGE'
 
+      // Get all recent statuses for proper health calculation
+      const allRecentStatuses = await ctx.db.serviceStatus.findMany({
+        where: {
+          checkedAt: { gte: startTime },
+          service: { isActive: true }
+        },
+        select: {
+          serviceId: true,
+          status: true,
+          responseTime: true,
+          checkedAt: true
+        },
+        orderBy: { checkedAt: 'desc' }
+      })
+
+      // Group statuses by service for health calculation
+      const statusesByService = allRecentStatuses.reduce((acc, status) => {
+        if (!acc[status.serviceId]) acc[status.serviceId] = []
+        acc[status.serviceId].push(status)
+        return acc
+      }, {} as Record<string, typeof allRecentStatuses>)
+
       // Build component health data
       const components = includeComponents ? services.map(service => {
         const latestStatus = service.serviceStatus[0]
@@ -151,15 +173,27 @@ export const healthRouter = createTRPCRouter({
           'ONLINE': 'OPERATIONAL' as const,
           'WARNING': 'DEGRADED_PERFORMANCE' as const,
           'ERROR': 'PARTIAL_OUTAGE' as const,
-          'OFFLINE': 'MAJOR_OUTAGE' as const
+          'OFFLINE': 'MAJOR_OUTAGE' as const,
+          'MAINTENANCE': 'UNDER_MAINTENANCE' as const
         }[latestStatus.status] : 'MAJOR_OUTAGE' as const
 
-        // Calculate component health score
-        const hasStatus = latestStatus !== undefined
-        const isHealthy = hasStatus && latestStatus.status === 'ONLINE'
-        const responseTime = latestStatus?.responseTime || 0
-        const responseScore = responseTime < 1000 ? 100 : Math.max(0, 100 - (responseTime - 1000) / 100)
-        const componentHealthScore = isHealthy ? Math.round(responseScore) : 0
+        // Calculate component health score based on recent history
+        const serviceStatuses = statusesByService[service.id] || []
+        const totalChecks = serviceStatuses.length
+        const onlineChecks = serviceStatuses.filter(s => s.status === 'ONLINE').length
+        const uptimePercent = totalChecks > 0 ? (onlineChecks / totalChecks) * 100 : 0
+
+        const validResponseTimes = serviceStatuses
+          .filter(s => s.responseTime !== null)
+          .map(s => s.responseTime as number)
+        const avgResponseTime = validResponseTimes.length > 0
+          ? validResponseTimes.reduce((sum, rt) => sum + rt, 0) / validResponseTimes.length
+          : 0
+
+        // Component health score: 70% uptime, 30% response time
+        const uptimeScore = uptimePercent
+        const responseScore = avgResponseTime < 1000 ? 100 : Math.max(0, 100 - (avgResponseTime - 1000) / 100)
+        const componentHealthScore = Math.round((uptimeScore * 0.7) + (responseScore * 0.3))
 
         return {
           id: service.id,
@@ -170,16 +204,16 @@ export const healthRouter = createTRPCRouter({
           description: service.description || undefined,
           lastChecked: latestStatus?.checkedAt || new Date(),
           responseTime: latestStatus?.responseTime || undefined,
-          errorRate: isHealthy ? 0 : 100,
-          uptime: isHealthy ? 100 : 0,
+          errorRate: totalChecks > 0 ? Math.round(((totalChecks - onlineChecks) / totalChecks) * 100) : 0,
+          uptime: Math.round(uptimePercent * 100) / 100,
           dependencies: [],
           metrics: {
-            availability: isHealthy ? 100 : 0,
+            availability: Math.round(uptimePercent * 100) / 100,
             responseTime: {
-              current: responseTime,
-              avg: responseTime,
-              p95: responseTime,
-              p99: responseTime
+              current: latestStatus?.responseTime || 0,
+              avg: Math.round(avgResponseTime),
+              p95: validResponseTimes.length > 0 ? Math.round(validResponseTimes.sort((a, b) => a - b)[Math.floor(validResponseTimes.length * 0.95)]) : 0,
+              p99: validResponseTimes.length > 0 ? Math.round(validResponseTimes.sort((a, b) => a - b)[Math.floor(validResponseTimes.length * 0.99)]) : 0
             },
             throughput: {
               current: 0,
@@ -187,8 +221,8 @@ export const healthRouter = createTRPCRouter({
               peak: 0
             },
             errorRate: {
-              current: isHealthy ? 0 : 100,
-              avg: isHealthy ? 0 : 100,
+              current: latestStatus && latestStatus.status !== 'ONLINE' ? 100 : 0,
+              avg: totalChecks > 0 ? Math.round(((totalChecks - onlineChecks) / totalChecks) * 100) : 0,
               threshold: 5
             }
           },
@@ -249,13 +283,28 @@ export const healthRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const { componentId, timeRange } = input
 
+      // Calculate time boundaries
+      const now = new Date()
+      const timeRangeMinutes = {
+        '1h': 60,
+        '6h': 360,
+        '24h': 1440,
+        '7d': 10080,
+        '30d': 43200
+      }[timeRange] || 1440
+
+      const startTime = new Date(now.getTime() - timeRangeMinutes * 60 * 1000)
+
       // For now, treat componentId as serviceId
       const service = await ctx.db.service.findUnique({
         where: { id: componentId },
         include: {
           serviceStatus: {
+            where: {
+              checkedAt: { gte: startTime }
+            },
             orderBy: { checkedAt: 'desc' },
-            take: 100
+            take: 200
           }
         }
       })
@@ -268,28 +317,54 @@ export const healthRouter = createTRPCRouter({
       }
 
       const latestStatus = service.serviceStatus[0]
-      const isHealthy = latestStatus && latestStatus.status === 'ONLINE'
-      const responseTime = latestStatus?.responseTime || 0
+
+      // Calculate health metrics from recent history
+      const totalChecks = service.serviceStatus.length
+      const onlineChecks = service.serviceStatus.filter(s => s.status === 'ONLINE').length
+      const uptimePercent = totalChecks > 0 ? (onlineChecks / totalChecks) * 100 : 0
+
+      const validResponseTimes = service.serviceStatus
+        .filter(s => s.responseTime !== null)
+        .map(s => s.responseTime as number)
+        .sort((a, b) => a - b)
+
+      const avgResponseTime = validResponseTimes.length > 0
+        ? validResponseTimes.reduce((sum, rt) => sum + rt, 0) / validResponseTimes.length
+        : 0
+
+      // Component health score: 70% uptime, 30% response time
+      const uptimeScore = uptimePercent
+      const responseScore = avgResponseTime < 1000 ? 100 : Math.max(0, 100 - (avgResponseTime - 1000) / 100)
+      const componentHealthScore = Math.round((uptimeScore * 0.7) + (responseScore * 0.3))
+
+      // Determine status from latest check
+      const componentStatus = latestStatus ? {
+        'ONLINE': 'OPERATIONAL' as const,
+        'WARNING': 'DEGRADED_PERFORMANCE' as const,
+        'ERROR': 'PARTIAL_OUTAGE' as const,
+        'OFFLINE': 'MAJOR_OUTAGE' as const,
+        'MAINTENANCE': 'UNDER_MAINTENANCE' as const
+      }[latestStatus.status] : 'MAJOR_OUTAGE' as const
 
       return {
         id: service.id,
         name: service.name,
         type: 'SERVICE' as const,
-        status: isHealthy ? 'OPERATIONAL' as const : 'MAJOR_OUTAGE' as const,
-        healthScore: isHealthy ? 100 : 0,
+        status: componentStatus,
+        healthScore: componentHealthScore,
         description: service.description || undefined,
         lastChecked: latestStatus?.checkedAt || new Date(),
         responseTime: latestStatus?.responseTime || undefined,
-        errorRate: isHealthy ? 0 : 100,
-        uptime: isHealthy ? 100 : 0,
+        errorRate: totalChecks > 0 ? Math.round(((totalChecks - onlineChecks) / totalChecks) * 100) : 0,
+        uptime: Math.round(uptimePercent * 100) / 100,
         dependencies: [],
         metrics: {
-          availability: isHealthy ? 100 : 0,
+          availability: Math.round(uptimePercent * 100) / 100,
           responseTime: {
-            current: responseTime,
-            avg: responseTime,
-            p95: responseTime,
-            p99: responseTime
+            current: latestStatus?.responseTime || 0,
+            avg: Math.round(avgResponseTime),
+            p95: validResponseTimes.length > 0 ? Math.round(validResponseTimes[Math.floor(validResponseTimes.length * 0.95)]) : 0,
+            p99: validResponseTimes.length > 0 ? Math.round(validResponseTimes[Math.floor(validResponseTimes.length * 0.99)]) : 0
           },
           throughput: {
             current: 0,
@@ -297,8 +372,8 @@ export const healthRouter = createTRPCRouter({
             peak: 0
           },
           errorRate: {
-            current: isHealthy ? 0 : 100,
-            avg: isHealthy ? 0 : 100,
+            current: latestStatus && latestStatus.status !== 'ONLINE' ? 100 : 0,
+            avg: totalChecks > 0 ? Math.round(((totalChecks - onlineChecks) / totalChecks) * 100) : 0,
             threshold: 5
           }
         },
