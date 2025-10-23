@@ -2,15 +2,14 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { trpc } from '@/lib/trpc'
+import BackButton from '@/components/navigation/BackButton'
 import {
   ShieldCheckIcon,
   KeyIcon,
   QrCodeIcon,
   DocumentDuplicateIcon,
   XMarkIcon,
-  ArrowLeftIcon,
   LockClosedIcon,
   UserIcon,
   ClockIcon,
@@ -153,13 +152,7 @@ export default function SecuritySettingsPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Back Button */}
         <div className="mb-6">
-          <Link
-            href="/settings"
-            className="inline-flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors duration-200"
-          >
-            <ArrowLeftIcon className="w-5 h-5 mr-2" />
-            Back to Settings
-          </Link>
+          <BackButton href="/settings" label="Back to Settings" variant="minimal" />
         </div>
 
         <div className="bg-white dark:bg-gray-800 shadow rounded-lg">

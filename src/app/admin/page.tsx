@@ -7,10 +7,11 @@ import { trpc } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import Link from 'next/link'
-import { 
-  CogIcon, 
-  ServerIcon, 
-  UsersIcon, 
+import BackButton from '@/components/navigation/BackButton'
+import {
+  CogIcon,
+  ServerIcon,
+  UsersIcon,
   ChartBarIcon,
   PlusIcon,
   PencilIcon,
@@ -361,16 +362,7 @@ export default function AdminPage() {
               }`}>
                 Welcome, {session.user.username}
               </span>
-              <button
-                onClick={() => router.push('/dashboard')}
-                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors duration-300 ${
-                  isDarkMode
-                    ? 'text-gray-300 bg-gray-700 hover:bg-gray-600'
-                    : 'text-gray-700 bg-gray-100 hover:bg-gray-200'
-                }`}
-              >
-                Back to Dashboard
-              </button>
+              <BackButton label="Back to Dashboard" variant="default" />
             </div>
           </div>
         </div>

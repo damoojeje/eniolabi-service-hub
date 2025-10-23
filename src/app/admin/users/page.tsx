@@ -8,8 +8,8 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import BackButton from '@/components/navigation/BackButton'
 import {
-  ArrowLeftIcon,
   UserPlusIcon,
   ExclamationTriangleIcon,
   ArrowDownTrayIcon
@@ -200,13 +200,7 @@ export default function UsersPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Link
-                href="/admin"
-                className="inline-flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors duration-200"
-              >
-                <ArrowLeftIcon className="w-5 h-5 mr-2" />
-                Back to Admin
-              </Link>
+              <BackButton href="/admin" label="Back to Admin" variant="minimal" />
             </div>
             <div className="flex items-center space-x-3">
               <div className="relative inline-block text-left">

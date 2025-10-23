@@ -6,6 +6,7 @@ import { useState } from 'react'
 import IncidentResponseSystem from '@/components/IncidentResponseSystem'
 import AppleClock from '@/components/ui/AppleClock'
 import { useTheme } from '@/contexts/ThemeContext'
+import BackButton from '@/components/navigation/BackButton'
 
 export default function IncidentsPage() {
   const { data: session, status } = useSession()
@@ -34,14 +35,8 @@ export default function IncidentsPage() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <button 
-                onClick={() => router.push('/admin')}
-                className="text-2xl text-gray-900 dark:text-gray-300 mr-4 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                title="Back to Admin Panel"
-              >
-                ←
-              </button>
-              <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
+              <BackButton href="/admin" label="Back to Admin Panel" variant="icon-only" />
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-white ml-4">
                 Incident Response
               </h1>
             </div>

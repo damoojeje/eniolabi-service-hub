@@ -6,8 +6,7 @@
  */
 
 import React from 'react'
-import Link from 'next/link'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import BackButton from '@/components/navigation/BackButton'
 import MaintenanceWindows from '@/components/admin/MaintenanceWindows'
 
 export default function MaintenanceWindowsPage() {
@@ -16,13 +15,9 @@ export default function MaintenanceWindowsPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link
-            href="/admin"
-            className="inline-flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors duration-200 mb-4"
-          >
-            <ArrowLeftIcon className="w-5 h-5 mr-2" />
-            Back to Admin
-          </Link>
+          <div className="mb-4">
+            <BackButton href="/admin" label="Back to Admin" variant="minimal" />
+          </div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
             Maintenance Windows
           </h1>

@@ -7,10 +7,9 @@
 
 import { useState, useEffect } from 'react'
 import { trpc } from '@/lib/trpc'
-import Link from 'next/link'
-import { 
-  ArrowLeftIcon, 
-  BellIcon, 
+import BackButton from '@/components/navigation/BackButton'
+import {
+  BellIcon,
   ChartBarIcon,
   TrashIcon,
   CheckIcon,
@@ -359,13 +358,7 @@ export default function AdvancedNotificationsPage() {
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex items-center space-x-3 mb-6">
-            <Link
-              href="/notifications"
-              className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-            >
-              <ArrowLeftIcon className="h-5 w-5 mr-2" />
-              Back to Notifications
-            </Link>
+            <BackButton href="/notifications" label="Back to Notifications" variant="minimal" />
           </div>
           <div className="animate-pulse">
             <div className="h-8 bg-gray-300 dark:bg-gray-700 rounded w-1/3 mb-6"></div>
@@ -391,13 +384,7 @@ export default function AdvancedNotificationsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center space-x-3">
-            <Link
-              href="/notifications"
-              className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-            >
-              <ArrowLeftIcon className="h-5 w-5 mr-2" />
-              Back to Notifications
-            </Link>
+            <BackButton href="/notifications" label="Back to Notifications" variant="minimal" />
             <div className="h-6 border-l border-gray-300 dark:border-gray-600"></div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Advanced Notifications</h1>
           </div>

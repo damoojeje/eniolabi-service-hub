@@ -8,12 +8,11 @@
 import React, { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import BackButton from '@/components/navigation/BackButton'
 import { NoteEditor } from '@/features/notes/components/NoteEditor'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { useNotes } from '@/features/notes/hooks/useNotes'
 import { CreateNoteInput, UpdateNoteInput } from '@/features/notes/types/note.types'
-import Link from 'next/link'
 
 export default function NewNotePage() {
   const router = useRouter()
@@ -94,13 +93,9 @@ export default function NewNotePage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link
-            href="/notes"
-            className="inline-flex items-center text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-4 transition-colors duration-200"
-          >
-            <ArrowLeftIcon className="w-4 h-4 mr-2" />
-            Back to Notes
-          </Link>
+          <div className="mb-4">
+            <BackButton href="/notes" label="Back to Notes" variant="minimal" />
+          </div>
           
           <div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">

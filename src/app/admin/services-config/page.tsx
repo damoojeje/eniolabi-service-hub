@@ -8,8 +8,8 @@
 import React, { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import BackButton from '@/components/navigation/BackButton'
 import {
-  ArrowLeftIcon,
   PlusIcon,
   CogIcon,
   ServerIcon,
@@ -31,7 +31,6 @@ import { ServiceConfigurator } from '@/features/services/components/ServiceConfi
 import { useServiceConfiguration } from '@/features/services/hooks/useServiceConfiguration'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { Service, ServiceFilters, CreateServiceInput, UpdateServiceInput } from '@/features/services/types/service.types'
-import Link from 'next/link'
 
 export default function AdvancedServicesPage() {
   const { data: session, status } = useSession()
@@ -159,13 +158,9 @@ export default function AdvancedServicesPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link
-            href="/admin"
-            className="inline-flex items-center text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-4 transition-colors duration-200"
-          >
-            <ArrowLeftIcon className="w-4 h-4 mr-2" />
-            Back to Admin Panel
-          </Link>
+          <div className="mb-4">
+            <BackButton href="/admin" label="Back to Admin Panel" variant="minimal" />
+          </div>
           
           <div className="flex items-center justify-between">
             <div>

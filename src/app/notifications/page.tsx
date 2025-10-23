@@ -7,6 +7,7 @@ import { trpc } from '@/lib/trpc'
 import AppleClock from '@/components/ui/AppleClock'
 import ThemeToggle from '@/components/ui/ThemeToggle'
 import Link from 'next/link'
+import BackButton from '@/components/navigation/BackButton'
 import {
   BellIcon,
   CheckIcon,
@@ -186,14 +187,8 @@ export default function NotificationsPage() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <button
-                onClick={() => router.push('/dashboard')}
-                className="text-2xl text-apple-secondary dark:text-gray-300 mr-4 hover:text-apple-primary dark:hover:text-blue-400 transition-colors"
-                title="Back to Dashboard"
-              >
-                ←
-              </button>
-              <h1 className="text-xl font-semibold text-apple-secondary dark:text-white">
+              <BackButton variant="icon-only" label="Back to Dashboard" />
+              <h1 className="text-xl font-semibold text-apple-secondary dark:text-white ml-4">
                 Notifications
               </h1>
             </div>

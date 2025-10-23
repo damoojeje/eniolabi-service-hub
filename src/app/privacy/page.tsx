@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useState } from 'react'
-import Link from 'next/link'
 import { useTheme } from '@/contexts/ThemeContext'
+import BackButton from '@/components/navigation/BackButton'
 
 export default function PrivacyPolicy() {
   const { theme, toggleTheme } = useTheme()
@@ -22,9 +22,7 @@ export default function PrivacyPolicy() {
       <header className="border-b border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md relative z-10">
         <div className="max-w-6xl mx-auto px-6 py-4">
           <div className="flex justify-between items-center">
-            <Link href="/" className="text-lg font-semibold text-gray-900 dark:text-white">
-              ← Back to Home
-            </Link>
+            <BackButton href="/" label="Back to Home" variant="minimal" />
           </div>
         </div>
       </header>

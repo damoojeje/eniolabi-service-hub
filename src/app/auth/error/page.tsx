@@ -3,7 +3,8 @@
 import React, { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ExclamationTriangleIcon, ArrowLeftIcon } from '@heroicons/react/24/outline'
+import BackButton from '@/components/navigation/BackButton'
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 
 function AuthErrorContent() {
   const searchParams = useSearchParams()
@@ -74,13 +75,9 @@ function AuthErrorContent() {
               Try Again
             </Link>
             
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center w-full px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-            >
-              <ArrowLeftIcon className="h-4 w-4 mr-2" />
-              Back to Home
-            </Link>
+            <div className="flex justify-center">
+              <BackButton href="/" label="Back to Home" variant="default" />
+            </div>
           </div>
 
           {/* Support Information */}

@@ -8,11 +8,11 @@
 import { useState } from 'react'
 import { trpc } from '@/lib/trpc'
 import Link from 'next/link'
-import { 
-  ArrowLeftIcon, 
-  ChartBarIcon, 
-  ServerIcon, 
-  CpuChipIcon, 
+import BackButton from '@/components/navigation/BackButton'
+import {
+  ChartBarIcon,
+  ServerIcon,
+  CpuChipIcon,
   ClockIcon,
   ExclamationTriangleIcon,
   CheckCircleIcon,
@@ -214,13 +214,7 @@ export default function AnalyticsPage() {
         <div className="px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Link
-                href="/admin"
-                className="flex items-center text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors"
-              >
-                <ArrowLeftIcon className="h-5 w-5 mr-2" />
-                Back to Admin
-              </Link>
+              <BackButton href="/admin" label="Back to Admin" variant="minimal" />
               <div className="h-6 border-l border-gray-300 dark:border-gray-600"></div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Analytics Dashboard</h1>

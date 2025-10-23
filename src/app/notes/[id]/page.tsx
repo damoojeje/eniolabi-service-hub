@@ -8,8 +8,8 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { notFound } from 'next/navigation'
-import { 
-  ArrowLeftIcon,
+import BackButton from '@/components/navigation/BackButton'
+import {
   PencilIcon,
   EyeIcon,
   TrashIcon,
@@ -23,7 +23,6 @@ import { NoteEditor } from '@/features/notes/components/NoteEditor'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { trpc } from '@/lib/trpc'
 import { CreateNoteInput, UpdateNoteInput } from '@/features/notes/types/note.types'
-import Link from 'next/link'
 
 interface NotePageProps {
   params: {
@@ -190,7 +189,9 @@ export default function NotePage({ params }: NotePageProps) {
               onClick={() => setIsEditing(false)}
               className="inline-flex items-center text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-4 transition-colors duration-200"
             >
-              <ArrowLeftIcon className="w-4 h-4 mr-2" />
+              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
               Back to View
             </button>
           </div>
@@ -211,13 +212,9 @@ export default function NotePage({ params }: NotePageProps) {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <Link
-            href="/notes"
-            className="inline-flex items-center text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 mb-4 transition-colors duration-200"
-          >
-            <ArrowLeftIcon className="w-4 h-4 mr-2" />
-            Back to Notes
-          </Link>
+          <div className="mb-4">
+            <BackButton href="/notes" label="Back to Notes" variant="minimal" />
+          </div>
           
           <div className="flex items-start justify-between">
             <div className="flex-1 min-w-0">
