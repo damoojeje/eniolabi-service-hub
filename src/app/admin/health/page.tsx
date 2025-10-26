@@ -28,8 +28,10 @@ import { useHealthMonitoring, useDashboardHealth } from '@/features/health-monit
 import { useNotifications } from '@/contexts/NotificationContext'
 import MaintenanceScheduleModal from '@/components/modals/MaintenanceScheduleModal'
 import BackButton from '@/components/navigation/BackButton'
+import { trpc } from '@/lib/trpc'
+import { useEffect } from 'react'
 
-type TabType = 'overview' | 'components' | 'incidents' | 'maintenance' | 'trends' | 'settings'
+type TabType = 'overview' | 'components' | 'incidents' | 'trends' | 'settings'
 
 export default function AdminHealthPage() {
   const [activeTab, setActiveTab] = useState<TabType>('overview')
@@ -113,7 +115,6 @@ export default function AdminHealthPage() {
     { id: 'overview' as const, name: 'Overview', icon: ChartBarIcon },
     { id: 'components' as const, name: 'Components', icon: ServerIcon },
     { id: 'incidents' as const, name: 'Incidents', icon: ExclamationTriangleIcon },
-    { id: 'maintenance' as const, name: 'Maintenance', icon: CogIcon },
     { id: 'trends' as const, name: 'Trends', icon: HeartIcon },
     { id: 'settings' as const, name: 'Settings', icon: ShieldCheckIcon }
   ]
@@ -314,15 +315,6 @@ export default function AdminHealthPage() {
               healthIssues={healthIssues}
               onAcknowledgeIssue={handleAcknowledgeIssue}
               isLoading={isLoading}
-            />
-          )}
-
-          {activeTab === 'maintenance' && (
-            <MaintenanceView
-              maintenanceWindows={maintenanceWindows}
-              isLoading={isLoading}
-              onScheduleMaintenance={scheduleMaintenance}
-              onRefresh={refreshAllData}
             />
           )}
 
@@ -885,10 +877,70 @@ function TrendsView({
 }
 
 function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoading: boolean }) {
+  const { addToast } = useNotifications()
+
+  // Fetch current settings from database
+  const { data: settings, isLoading: settingsLoading } = trpc.systemSettings.get.useQuery()
+
+  // Local state for form values
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [refreshInterval, setRefreshInterval] = useState(30)
   const [emailAlerts, setEmailAlerts] = useState(false)
   const [slackAlerts, setSlackAlerts] = useState(false)
+  const [criticalThreshold, setCriticalThreshold] = useState(50)
+  const [warningThreshold, setWarningThreshold] = useState(80)
+
+  // Update local state when settings are loaded from database
+  useEffect(() => {
+    if (settings) {
+      setAutoRefresh(settings.autoRefresh)
+      setRefreshInterval(settings.refreshInterval)
+      setEmailAlerts(settings.emailAlerts)
+      setSlackAlerts(settings.slackAlerts)
+      setCriticalThreshold(settings.criticalThreshold)
+      setWarningThreshold(settings.warningThreshold)
+    }
+  }, [settings])
+
+  // Mutation for saving settings
+  const { mutate: saveSettings, isPending } = trpc.systemSettings.update.useMutation({
+    onSuccess: () => {
+      addToast({
+        type: 'success',
+        title: 'Settings Saved',
+        message: 'Health monitoring settings have been saved successfully'
+      })
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error Saving Settings',
+        message: error.message || 'Failed to save settings. Please try again.'
+      })
+    }
+  })
+
+  const handleSave = () => {
+    saveSettings({
+      autoRefresh,
+      refreshInterval,
+      emailAlerts,
+      slackAlerts,
+      criticalThreshold,
+      warningThreshold
+    })
+  }
+
+  if (settingsLoading) {
+    return (
+      <div className="animate-pulse space-y-6">
+        <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/4"></div>
+        <div className="h-32 bg-gray-200 dark:bg-gray-700 rounded"></div>
+        <div className="h-32 bg-gray-200 dark:bg-gray-700 rounded"></div>
+        <div className="h-32 bg-gray-200 dark:bg-gray-700 rounded"></div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -1014,7 +1066,8 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
               type="number"
               min="0"
               max="100"
-              defaultValue="50"
+              value={criticalThreshold}
+              onChange={(e) => setCriticalThreshold(Number(e.target.value))}
               className="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
             />
           </div>
@@ -1030,7 +1083,8 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
               type="number"
               min="0"
               max="100"
-              defaultValue="80"
+              value={warningThreshold}
+              onChange={(e) => setWarningThreshold(Number(e.target.value))}
               className="w-32 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
             />
           </div>
@@ -1039,8 +1093,14 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
 
       {/* Save Button */}
       <div className="flex justify-end">
-        <button className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
-          Save Settings
+        <button
+          onClick={handleSave}
+          disabled={isPending}
+          className={`px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors ${
+            isPending ? 'opacity-50 cursor-not-allowed' : ''
+          }`}
+        >
+          {isPending ? 'Saving...' : 'Save Settings'}
         </button>
       </div>
     </div>

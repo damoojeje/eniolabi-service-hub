@@ -275,9 +275,9 @@ export default function DashboardPage() {
 
     // Main dashboard content
     return (
-    <div className={`min-h-screen transition-colors duration-300 ${getBackgroundClasses(isDarkMode)}`}>
+    <div className={`min-h-screen flex flex-col transition-colors duration-300 ${getBackgroundClasses(isDarkMode)}`}>
       {/* Modern Clean Header */}
-      <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-100 dark:border-gray-700 sticky top-0 z-10 backdrop-blur-xl">
+      <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-100 dark:border-gray-700 sticky top-0 z-10 backdrop-blur-xl flex-shrink-0">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center h-20">
             {/* Left: Logo and Title - Clickable Homepage Link */}
@@ -412,34 +412,6 @@ export default function DashboardPage() {
                           <CogIcon className="h-4 w-4 mr-3 text-gray-500" />
                           Admin Panel
                         </Link>
-                        <Link href="/admin/health" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                          <HeartIcon className="h-4 w-4 mr-3 text-gray-500" />
-                          <span className="flex-1">Health Monitoring</span>
-                        </Link>
-                        <Link href="/admin/users" className="flex items-center px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                          <UserIcon className="h-4 w-4 mr-3 text-gray-500" />
-                          User Management
-                        </Link>
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false)
-                            openSection('service-templates')
-                          }}
-                          className="flex items-center w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                        >
-                          <CogIcon className="h-4 w-4 mr-3 text-gray-500" />
-                          Service Configuration
-                        </button>
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false)
-                            openSection('analytics')
-                          }}
-                          className="flex items-center w-full px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                        >
-                          <ChartBarIcon className="h-4 w-4 mr-3 text-gray-500" />
-                          Analytics
-                        </button>
                     </div>
                   )}
                 
@@ -463,10 +435,10 @@ export default function DashboardPage() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-0 lg:px-1 py-4 pb-12">
+      <main className="flex-grow flex flex-col max-w-7xl w-full mx-auto px-4 lg:px-8 py-6">
 
         {/* Modern Controls Bar */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-100 dark:border-gray-700 p-3 mb-4">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 mb-8">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
             {/* Search and Filters */}
             <div className="flex flex-1 items-center space-x-2">
@@ -513,61 +485,64 @@ export default function DashboardPage() {
               <div className="flex bg-gray-100 dark:bg-gray-700 rounded-md p-0.5">
                 <button
                   onClick={() => setViewMode('grid')}
-                   className={`p-1.5 rounded-md transition-all duration-300 ${
+                   className={`tooltip-trigger relative p-1.5 rounded-md transition-all duration-300 ${
                     viewMode === 'grid'
                        ? 'bg-white dark:bg-gray-600 text-blue-600 shadow-sm'
                        : 'text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-900/20'
                    }`}
-                  title="Grid View"
                 >
                   <ViewColumnsIcon className="h-3.5 w-3.5" />
+                  <div className="apple-tooltip bottom">Grid View</div>
                 </button>
                 <button
                   onClick={() => setViewMode('list')}
-                  className={`p-1.5 rounded-md transition-all duration-300 ${
+                  className={`tooltip-trigger relative p-1.5 rounded-md transition-all duration-300 ${
                     viewMode === 'list'
                       ? 'bg-white dark:bg-gray-600 text-blue-600 shadow-sm'
                       : 'text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-900/20'
                   }`}
-                  title="List View"
                 >
                   <ChartBarIcon className="h-3.5 w-3.5" />
+                  <div className="apple-tooltip bottom">List View</div>
                 </button>
                 <button
                   onClick={() => setViewMode('compact')}
-                  className={`p-1.5 rounded-md transition-all duration-300 ${
+                  className={`tooltip-trigger relative p-1.5 rounded-md transition-all duration-300 ${
                     viewMode === 'compact'
                       ? 'bg-white dark:bg-gray-600 text-blue-600 shadow-sm'
                       : 'text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-900/20'
                   }`}
-                  title="Compact View"
                 >
                   <EyeIcon className="h-3.5 w-3.5" />
+                  <div className="apple-tooltip bottom">Compact View</div>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Services Grid/List */}
-        {filteredServices.length === 0 ? (
-          <div className={`text-center py-12 transition-colors duration-300 ${
-            isDarkMode ? 'text-gray-400' : 'text-gray-500'
-          }`}>
-            <ServerIcon className="mx-auto h-12 w-12 mb-4 opacity-50" />
-            <h3 className="text-lg font-medium mb-2">No services found</h3>
-            <p>Try adjusting your search or filter criteria.</p>
-          </div>
-        ) : (
-          <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6' : 'space-y-4'}>
-            {filteredServices.map((service: any, index) => (
+        {/* Services Grid/List - Fill remaining vertical space and center content */}
+        <div className="flex-grow flex items-center justify-center pb-20">
+          {filteredServices.length === 0 ? (
+            <div className={`transition-colors duration-300 ${
+              isDarkMode ? 'text-gray-400' : 'text-gray-500'
+            }`}>
+              <div className="text-center">
+                <ServerIcon className="mx-auto h-12 w-12 mb-4 opacity-50" />
+                <h3 className="text-lg font-medium mb-2">No services found</h3>
+                <p>Try adjusting your search or filter criteria.</p>
+              </div>
+            </div>
+          ) : (
+            <div className={`w-full ${viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 content-center' : 'space-y-6'}`}>
+              {filteredServices.map((service: any, index) => (
               <div
                 key={service.id}
-                className={`relative rounded-lg border transition-all duration-300 cursor-pointer hover:shadow-lg hover:shadow-blue-500/10 hover:border-blue-300 hover:dark:border-blue-600 hover:scale-[1.02] ${
+                className={`tooltip-trigger relative rounded-xl border transition-all duration-300 cursor-pointer hover:shadow-xl hover:shadow-blue-500/10 hover:border-blue-400 hover:dark:border-blue-500 hover:scale-[1.03] hover:-translate-y-1 ${
                   isDarkMode
-                    ? 'bg-gray-800 border-gray-700 hover:bg-gray-700'
-                    : 'bg-white border-gray-200 hover:bg-blue-50/30'
-                } p-4 group`}
+                    ? 'bg-gradient-to-br from-gray-800 to-gray-800/95 border-gray-700 hover:from-gray-700 hover:to-gray-800'
+                    : 'bg-gradient-to-br from-white to-gray-50/50 border-gray-200 hover:from-blue-50/50 hover:to-white'
+                } p-4 group shadow-sm`}
                 style={{ animationDelay: `${index * 0.1}s` }}
                 onClick={(e) => {
                   e.preventDefault();
@@ -575,23 +550,28 @@ export default function DashboardPage() {
                   // Open service URL in new tab
                   window.open(service.url, '_blank', 'noopener,noreferrer');
                 }}
-                title={`${service.name} - ${service.currentStatus?.status || 'Unknown'}`}
               >
+                {/* Apple-style Tooltip */}
+                <div className="apple-tooltip top">
+                  {service.name} - {service.currentStatus?.status || 'Unknown'}
+                  <br />
+                  <span className="text-xs opacity-75">Click to open service</span>
+                </div>
                 {/* Rectangular Card Layout */}
-                <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-3">
             {/* Service Icon with Status */}
             <div className="relative flex-shrink-0 group">
-              <div className={`w-12 h-12 rounded-lg flex items-center justify-center transition-all duration-300 group-hover:bg-blue-50 group-hover:dark:bg-blue-900/20 group-hover:scale-105 ${
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all duration-300 group-hover:bg-blue-50 group-hover:dark:bg-blue-900/20 group-hover:scale-105 ${
                 isDarkMode ? 'bg-gray-600' : 'bg-gray-50'
               }`}>
-                <ServiceIcon serviceName={service.name} className="h-8 w-8" showHoverEffect={true} />
+                <ServiceIcon serviceName={service.name} className="h-6 w-6" showHoverEffect={true} />
               </div>
                     {/* Status Dot */}
-                    <div className={`absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 ${
-                      isDarkMode ? 'border-gray-700' : 'border-white'
+                    <div className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
+                      isDarkMode ? 'border-gray-800' : 'border-white'
                     } ${
-                      service.currentStatus?.status === 'ONLINE' 
-                        ? 'bg-green-500' 
+                      service.currentStatus?.status === 'ONLINE'
+                        ? 'bg-green-500'
                         : service.currentStatus?.status === 'MAINTENANCE'
                         ? 'bg-yellow-500'
                         : 'bg-red-500'
@@ -645,8 +625,9 @@ export default function DashboardPage() {
                 </div>
               </div>
             ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </main>
       
       {/* Floating Theme Toggle Button */}

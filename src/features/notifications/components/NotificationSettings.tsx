@@ -79,81 +79,60 @@ export function NotificationSettings({
   )
 }
 
-function NotificationPreferences({ 
-  preferences, 
-  onUpdate 
-}: { 
+function NotificationPreferences({
+  preferences,
+  onUpdate
+}: {
   preferences: any
-  onUpdate: (prefs: any) => void 
+  onUpdate: (prefs: any) => void
 }) {
-  const handleChannelToggle = (type: string, channel: string, enabled: boolean) => {
-    const currentChannels = preferences?.preferences?.[type] || []
-    const newChannels = enabled 
-      ? [...currentChannels.filter((c: string) => c !== channel), channel]
-      : currentChannels.filter((c: string) => c !== channel)
-    
+  // The backend now uses a simplified schema with direct boolean fields
+  const handleToggle = (field: string, value: boolean) => {
     onUpdate({
-      preferences: {
-        ...preferences?.preferences,
-        [type]: newChannels
-      }
+      [field]: value
     })
   }
 
-  const handleGlobalToggle = (channel: string, enabled: boolean) => {
-    onUpdate({
-      [`${channel}Enabled`]: enabled
-    })
-  }
-
-  const notificationTypes = [
-    { id: 'service_down', label: 'Service Down', description: 'When a service goes offline' },
-    { id: 'service_up', label: 'Service Up', description: 'When a service comes back online' },
-    { id: 'slow_response', label: 'Slow Response', description: 'When response times are high' },
-    { id: 'maintenance', label: 'Maintenance', description: 'Scheduled maintenance notifications' },
-    { id: 'security', label: 'Security', description: 'Security alerts and warnings' },
-    { id: 'user_action', label: 'User Actions', description: 'Account and user-related notifications' },
-    { id: 'system', label: 'System', description: 'System-wide announcements' }
-  ]
-
-  const channels = [
-    { id: 'in_app', label: 'In-App', description: 'Show in notification center' },
-    { id: 'email', label: 'Email', description: 'Send email notifications', globalKey: 'emailEnabled' },
-    { id: 'sms', label: 'SMS', description: 'Send SMS notifications (premium)', globalKey: 'smsEnabled' },
-    { id: 'webhook', label: 'Webhook', description: 'HTTP webhook notifications', globalKey: 'webhookEnabled' },
-    { id: 'slack', label: 'Slack', description: 'Slack channel notifications', globalKey: 'slackEnabled' }
+  const settingsFields = [
+    { id: 'emailEnabled', label: 'Email Notifications', description: 'Enable or disable all email notifications' },
+    { id: 'statusChanges', label: 'Service Status Changes', description: 'Get notified when services go up or down' },
+    { id: 'onlineToOffline', label: 'Services Coming Online', description: 'Notify when a service becomes available' },
+    { id: 'offlineToOnline', label: 'Services Going Offline', description: 'Notify when a service goes down' },
+    { id: 'errorAlerts', label: 'Error Alerts', description: 'Get notified about critical errors' },
+    { id: 'warningAlerts', label: 'Warning Alerts', description: 'Get notified about slow responses and warnings' },
+    { id: 'systemAlerts', label: 'System Alerts', description: 'Get notified about system events and updates' }
   ]
 
   return (
     <div className="space-y-8">
-      {/* Global Channel Settings */}
+      {/* Simplified Notification Settings */}
       <div>
         <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Global Channel Settings
+          Notification Preferences
         </h3>
-        
+
         <div className="space-y-4">
-          {channels.filter(c => c.globalKey).map((channel) => (
-            <div key={channel.id} className="flex items-center justify-between py-3">
+          {settingsFields.map((field) => (
+            <div key={field.id} className="flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700">
               <div>
                 <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                  {channel.label}
+                  {field.label}
                 </h4>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {channel.description}
+                  {field.description}
                 </p>
               </div>
-              
+
               <Switch
-                checked={preferences?.[channel.globalKey as keyof typeof preferences] || false}
-                onChange={(enabled) => handleGlobalToggle(channel.id, enabled)}
+                checked={preferences?.[field.id] || false}
+                onChange={(enabled) => handleToggle(field.id, enabled)}
                 className={`${
-                  preferences?.[channel.globalKey as keyof typeof preferences] ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
+                  preferences?.[field.id] ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
                 } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
               >
                 <span
                   className={`${
-                    preferences?.[channel.globalKey as keyof typeof preferences] ? 'translate-x-6' : 'translate-x-1'
+                    preferences?.[field.id] ? 'translate-x-6' : 'translate-x-1'
                   } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
                 />
               </Switch>
@@ -162,211 +141,21 @@ function NotificationPreferences({
         </div>
       </div>
 
-      {/* Per-Type Notification Settings */}
-      <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Notification Types
-        </h3>
-        
-        <div className="space-y-6">
-          {notificationTypes.map((type) => (
-            <div key={type.id} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-              <div className="mb-3">
-                <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                  {type.label}
-                </h4>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {type.description}
-                </p>
-              </div>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {channels.map((channel) => {
-                  const isEnabled = preferences?.preferences?.[type.id]?.includes(channel.id) || false
-                  const isGloballyDisabled = channel.globalKey ? !preferences?.[channel.globalKey as keyof typeof preferences] : false
-                  
-                  return (
-                    <label
-                      key={channel.id}
-                      className={`flex items-center space-x-2 p-2 rounded-md border ${
-                        isGloballyDisabled 
-                          ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 opacity-50' 
-                          : 'border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
-                      } cursor-pointer transition-colors`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isEnabled}
-                        disabled={isGloballyDisabled}
-                        onChange={(e) => handleChannelToggle(type.id, channel.id, e.target.checked)}
-                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded disabled:opacity-50"
-                      />
-                      <span className="text-sm text-gray-700 dark:text-gray-300">
-                        {channel.label}
-                      </span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Quiet Hours */}
-      <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Quiet Hours
-        </h3>
-        
-        <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                Enable Quiet Hours
-              </h4>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Suppress non-critical notifications during specified hours
-              </p>
-            </div>
-            
-            <Switch
-              checked={preferences?.quietHours?.enabled || false}
-              onChange={(enabled) => onUpdate({
-                quietHours: {
-                  ...preferences?.quietHours,
-                  enabled
-                }
-              })}
-              className={`${
-                preferences?.quietHours?.enabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
-              } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-            >
-              <span
-                className={`${
-                  preferences?.quietHours?.enabled ? 'translate-x-6' : 'translate-x-1'
-                } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-              />
-            </Switch>
+      {/* Info Box */}
+      <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+        <div className="flex items-start">
+          <div className="flex-shrink-0">
+            <span className="text-blue-600 dark:text-blue-400 text-lg">ℹ️</span>
           </div>
-          
-          {preferences?.quietHours?.enabled && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Start Time
-                </label>
-                <input
-                  type="time"
-                  value={preferences.quietHours.startTime || '22:00'}
-                  onChange={(e) => onUpdate({
-                    quietHours: {
-                      ...preferences.quietHours,
-                      startTime: e.target.value
-                    }
-                  })}
-                  className="block w-full px-3 py-2 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  End Time
-                </label>
-                <input
-                  type="time"
-                  value={preferences.quietHours.endTime || '08:00'}
-                  onChange={(e) => onUpdate({
-                    quietHours: {
-                      ...preferences.quietHours,
-                      endTime: e.target.value
-                    }
-                  })}
-                  className="block w-full px-3 py-2 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                />
-              </div>
+          <div className="ml-3">
+            <h4 className="text-sm font-medium text-blue-800 dark:text-blue-400">
+              About Notification Settings
+            </h4>
+            <div className="mt-2 text-sm text-blue-700 dark:text-blue-300">
+              <p>These settings control notification preferences for all users. Changes take effect immediately.</p>
+              <p className="mt-2">Note: Advanced features like SMS, Webhooks, Slack, Quiet Hours, and Email Digests are available through notification rules.</p>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Digest Settings */}
-      <div>
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
-          Digest Settings
-        </h3>
-        
-        <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-sm font-medium text-gray-900 dark:text-white">
-                Enable Email Digest
-              </h4>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Receive periodic summaries of notifications
-              </p>
-            </div>
-            
-            <Switch
-              checked={preferences?.digestSettings?.enabled || false}
-              onChange={(enabled) => onUpdate({
-                digestSettings: {
-                  ...preferences?.digestSettings,
-                  enabled
-                }
-              })}
-              className={`${
-                preferences?.digestSettings?.enabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
-              } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2`}
-            >
-              <span
-                className={`${
-                  preferences?.digestSettings?.enabled ? 'translate-x-6' : 'translate-x-1'
-                } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
-              />
-            </Switch>
           </div>
-          
-          {preferences?.digestSettings?.enabled && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Frequency
-                </label>
-                <select
-                  value={preferences.digestSettings.frequency || 'daily'}
-                  onChange={(e) => onUpdate({
-                    digestSettings: {
-                      ...preferences.digestSettings,
-                      frequency: e.target.value
-                    }
-                  })}
-                  className="block w-full px-3 py-2 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                >
-                  <option value="hourly">Hourly</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Time
-                </label>
-                <input
-                  type="time"
-                  value={preferences.digestSettings.time || '09:00'}
-                  onChange={(e) => onUpdate({
-                    digestSettings: {
-                      ...preferences.digestSettings,
-                      time: e.target.value
-                    }
-                  })}
-                  className="block w-full px-3 py-2 text-sm border-gray-300 dark:border-gray-600 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
-                />
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

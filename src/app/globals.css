@@ -325,4 +325,82 @@ body {
   .dark .note-editor-container textarea::placeholder {
     color: rgb(156 163 175) !important; /* text-gray-400 */
   }
+
+  /* Apple-style Tooltip */
+  .apple-tooltip {
+    @apply absolute z-50 px-3 py-2 text-xs font-medium text-white bg-gray-900/95 dark:bg-gray-800/95 rounded-lg shadow-2xl backdrop-blur-xl;
+    @apply invisible opacity-0 transition-all duration-200 ease-out;
+    @apply pointer-events-none whitespace-nowrap;
+    transform: translateY(-8px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .apple-tooltip::before {
+    content: '';
+    @apply absolute w-2 h-2 bg-gray-900/95 dark:bg-gray-800/95;
+    transform: rotate(45deg);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Tooltip positions */
+  .apple-tooltip.top {
+    @apply bottom-full left-1/2 -translate-x-1/2 mb-2;
+  }
+
+  .apple-tooltip.top::before {
+    @apply -bottom-1 left-1/2 -translate-x-1/2;
+  }
+
+  .apple-tooltip.bottom {
+    @apply top-full left-1/2 -translate-x-1/2 mt-2;
+    transform: translateY(8px) translateX(-50%);
+  }
+
+  .apple-tooltip.bottom::before {
+    @apply -top-1 left-1/2 -translate-x-1/2;
+    transform: rotate(225deg);
+  }
+
+  .apple-tooltip.left {
+    @apply right-full top-1/2 -translate-y-1/2 mr-2;
+    transform: translateX(-8px) translateY(-50%);
+  }
+
+  .apple-tooltip.left::before {
+    @apply -right-1 top-1/2 -translate-y-1/2;
+    transform: rotate(315deg);
+  }
+
+  .apple-tooltip.right {
+    @apply left-full top-1/2 -translate-y-1/2 ml-2;
+    transform: translateX(8px) translateY(-50%);
+  }
+
+  .apple-tooltip.right::before {
+    @apply -left-1 top-1/2 -translate-y-1/2;
+    transform: rotate(135deg);
+  }
+
+  /* Show tooltip on hover */
+  .tooltip-trigger:hover .apple-tooltip,
+  .tooltip-trigger:focus .apple-tooltip {
+    @apply visible opacity-100;
+    transform: translateY(0);
+  }
+
+  .tooltip-trigger:hover .apple-tooltip.bottom,
+  .tooltip-trigger:focus .apple-tooltip.bottom {
+    transform: translateY(0) translateX(-50%);
+  }
+
+  .tooltip-trigger:hover .apple-tooltip.left,
+  .tooltip-trigger:focus .apple-tooltip.left {
+    transform: translateX(0) translateY(-50%);
+  }
+
+  .tooltip-trigger:hover .apple-tooltip.right,
+  .tooltip-trigger:focus .apple-tooltip.right {
+    transform: translateX(0) translateY(-50%);
+  }
 }

@@ -85,8 +85,8 @@ export default function NotificationsPage() {
   }
 
   const filteredNotifications = notifications?.filter(n => {
-    if (filter === 'unread') return !n.read
-    if (filter === 'read') return n.read
+    if (filter === 'unread') return !n.isRead
+    if (filter === 'read') return n.isRead
     return true
   }) || []
 
@@ -111,7 +111,7 @@ export default function NotificationsPage() {
   const handleBulkMarkRead = () => {
     if (selectedNotifications.size > 0) {
       bulkActionMutation.mutate({
-        ids: Array.from(selectedNotifications),
+        notificationIds: Array.from(selectedNotifications),
         action: 'mark_read'
       })
     }
@@ -120,7 +120,7 @@ export default function NotificationsPage() {
   const handleBulkMarkUnread = () => {
     if (selectedNotifications.size > 0) {
       bulkActionMutation.mutate({
-        ids: Array.from(selectedNotifications),
+        notificationIds: Array.from(selectedNotifications),
         action: 'mark_unread'
       })
     }
@@ -129,7 +129,7 @@ export default function NotificationsPage() {
   const handleBulkDelete = () => {
     if (selectedNotifications.size > 0 && confirm(`Delete ${selectedNotifications.size} notification(s)?`)) {
       bulkActionMutation.mutate({
-        ids: Array.from(selectedNotifications),
+        notificationIds: Array.from(selectedNotifications),
         action: 'delete'
       })
     }
@@ -366,7 +366,7 @@ export default function NotificationsPage() {
                   <div
                     key={notification.id}
                     className={`bg-apple-surface dark:bg-gray-800 rounded-lg shadow p-4 transition-colors border-l-4 ${getPriorityColor(notification.priority)} ${
-                      !notification.read ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                      !notification.isRead ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                     }`}
                   >
                     <div className="flex items-start space-x-3">
@@ -388,7 +388,7 @@ export default function NotificationsPage() {
                             {notification.title}
                           </h3>
                           <div className="flex items-center space-x-2 ml-2">
-                            {!notification.read ? (
+                            {!notification.isRead ? (
                               <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                             ) : null}
                             <span className="text-xs text-apple-tertiary dark:text-gray-400 whitespace-nowrap">
@@ -412,7 +412,7 @@ export default function NotificationsPage() {
                           </div>
 
                           <div className="flex items-center space-x-2">
-                            {notification.read ? (
+                            {notification.isRead ? (
                               <button
                                 onClick={() => handleMarkAsUnread(notification.id)}
                                 disabled={markAsUnreadMutation.isPending}

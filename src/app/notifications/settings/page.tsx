@@ -12,14 +12,17 @@ export default function NotificationSettings() {
   const router = useRouter()
   const [hasChanges, setHasChanges] = useState(false)
 
-  const { data: preferences, isLoading, refetch } = trpc.notifications.getPreferences.useQuery(undefined, {
+  const { data: preferences, isLoading } = trpc.notifications.getPreferences.useQuery(undefined, {
     enabled: !!session,
   })
+
+  const utils = trpc.useUtils()
 
   const updatePreferences = trpc.notifications.updatePreferences.useMutation({
     onSuccess: () => {
       setHasChanges(false)
-      refetch()
+      // Invalidate query to trigger refetch instead of manual refetch
+      utils.notifications.getPreferences.invalidate()
     },
   })
 
@@ -27,29 +30,19 @@ export default function NotificationSettings() {
 
   const [formData, setFormData] = useState({
     emailEnabled: true,
-    smsEnabled: false,
-    webhookEnabled: false,
-    slackEnabled: false,
-    preferences: {
-      service_down: ['in_app', 'email'],
-      service_up: ['in_app'],
-      slow_response: ['in_app'],
-      maintenance: ['in_app'],
-      security: ['in_app', 'email'],
-      user_action: ['in_app'],
-      system: ['in_app', 'email']
-    },
-    quietHours: {
-      enabled: false,
-      startTime: '22:00',
-      endTime: '08:00',
-      timezone: 'UTC'
-    }
+    statusChanges: true,
+    onlineToOffline: true,
+    offlineToOnline: true,
+    errorAlerts: true,
+    warningAlerts: false,
+    systemAlerts: true
   })
+
+  const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
     if (status === 'loading') return
-    
+
     if (!session) {
       router.push('/auth/signin')
       return
@@ -57,34 +50,31 @@ export default function NotificationSettings() {
   }, [session, status, router])
 
   useEffect(() => {
-    if (preferences) {
+    if (preferences && !initialized) {
+      // Only sync from backend once on initial load
       setFormData({
         emailEnabled: preferences.emailEnabled,
-        smsEnabled: preferences.smsEnabled,
-        webhookEnabled: preferences.webhookEnabled,
-        slackEnabled: preferences.slackEnabled,
-        preferences: preferences.preferences,
-        quietHours: preferences.quietHours,
+        statusChanges: preferences.statusChanges || false,
+        onlineToOffline: preferences.onlineToOffline || false,
+        offlineToOnline: preferences.offlineToOnline || false,
+        errorAlerts: preferences.errorAlerts !== undefined ? preferences.errorAlerts : true,
+        warningAlerts: preferences.warningAlerts || false,
+        systemAlerts: preferences.systemAlerts || false
       })
+      setInitialized(true)
     }
-  }, [preferences])
+  }, [preferences, initialized])
 
-  const handleChange = (field: string, value?: any) => {
-    setFormData(prev => {
-      const newData = { ...prev }
-      const fieldParts = field.split('.')
-      let current: any = newData
-      for (let i = 0; i < fieldParts.length - 1; i++) {
-        current = current[fieldParts[i]]
-      }
-      const lastField = fieldParts[fieldParts.length - 1]
-      current[lastField] = value !== undefined ? value : !current[lastField]
-      return newData
-    })
+  const handleChange = (field: string) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: !(prev as any)[field]
+    }))
     setHasChanges(true)
   }
 
   const handleSave = () => {
+    // Send the form data directly - it matches the database schema now
     updatePreferences.mutate(formData)
   }
 
@@ -205,85 +195,99 @@ export default function NotificationSettings() {
                 <div className="space-y-3 ml-4 border-l-2 border-apple-border dark:border-gray-600 pl-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="font-medium text-apple-secondary dark:text-white">SMS Notifications</h4>
-                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notifications via SMS</p>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">Service Status Changes</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notified when services go up or down</p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.smsEnabled}
-                      onChange={() => handleChange('smsEnabled')}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                    />
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.statusChanges}
+                        onChange={() => handleChange('statusChanges')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="font-medium text-apple-secondary dark:text-white">Webhook Notifications</h4>
-                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Send notifications to a webhook URL</p>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">Services Coming Online</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Notify when a service becomes available</p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.webhookEnabled}
-                      onChange={() => handleChange('webhookEnabled')}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                    />
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.onlineToOffline}
+                        onChange={() => handleChange('onlineToOffline')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="font-medium text-apple-secondary dark:text-white">Slack Notifications</h4>
-                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notifications in Slack</p>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">Services Going Offline</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Notify when a service goes down</p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.slackEnabled}
-                      onChange={() => handleChange('slackEnabled')}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                    />
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.offlineToOnline}
+                        onChange={() => handleChange('offlineToOnline')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="font-medium text-apple-secondary dark:text-white">Quiet Hours</h4>
-                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Disable notifications during specific hours</p>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">Error Alerts</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notified about critical errors</p>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.quietHours.enabled}
-                      onChange={() => handleChange('quietHours.enabled')}
-                      className="w-4 h-4 text-blue-600 bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                    />
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.errorAlerts}
+                        onChange={() => handleChange('errorAlerts')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
                   </div>
 
-                  {formData.quietHours.enabled && (
-                    <div className="space-y-3 ml-4 border-l-2 border-apple-border dark:border-gray-600 pl-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-medium text-apple-secondary dark:text-white">Start Time</h4>
-                          <p className="text-xs text-apple-tertiary dark:text-gray-400">When quiet hours begin</p>
-                        </div>
-                        <input
-                          type="time"
-                          value={formData.quietHours.startTime}
-                          onChange={(e) => handleChange('quietHours.startTime', e.target.value)}
-                          className="text-sm text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-medium text-apple-secondary dark:text-white">End Time</h4>
-                          <p className="text-xs text-apple-tertiary dark:text-gray-400">When quiet hours end</p>
-                        </div>
-                        <input
-                          type="time"
-                          value={formData.quietHours.endTime}
-                          onChange={(e) => handleChange('quietHours.endTime', e.target.value)}
-                          className="text-sm text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded focus:ring-blue-500 dark:focus:ring-blue-400"
-                        />
-                      </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">Warning Alerts</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notified about slow responses and warnings</p>
                     </div>
-                  )}
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.warningAlerts}
+                        onChange={() => handleChange('warningAlerts')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-medium text-apple-secondary dark:text-white">System Alerts</h4>
+                      <p className="text-xs text-apple-tertiary dark:text-gray-400">Get notified about system events and updates</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.systemAlerts}
+                        onChange={() => handleChange('systemAlerts')}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </label>
+                  </div>
                 </div>
               )}
             </div>

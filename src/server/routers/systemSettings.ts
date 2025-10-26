@@ -10,6 +10,13 @@ const updateSystemSettingsSchema = z.object({
   timeoutThreshold: z.number().min(1000).max(30000).optional(),  // 1 to 30 seconds
   maintenanceMode: z.boolean().optional(),
   debugMode: z.boolean().optional(),
+  // Health Monitoring Settings
+  autoRefresh: z.boolean().optional(),
+  refreshInterval: z.number().min(10).max(300).optional(), // 10 seconds to 5 minutes
+  emailAlerts: z.boolean().optional(),
+  slackAlerts: z.boolean().optional(),
+  criticalThreshold: z.number().min(0).max(100).optional(),
+  warningThreshold: z.number().min(0).max(100).optional(),
 })
 
 export const systemSettingsRouter = createTRPCRouter({
@@ -30,6 +37,12 @@ export const systemSettingsRouter = createTRPCRouter({
           timeoutThreshold: 5000,
           maintenanceMode: false,
           debugMode: false,
+          autoRefresh: true,
+          refreshInterval: 30,
+          emailAlerts: false,
+          slackAlerts: false,
+          criticalThreshold: 50,
+          warningThreshold: 80,
           updatedBy: ctx.session.user.id,
         }
       })
@@ -57,6 +70,12 @@ export const systemSettingsRouter = createTRPCRouter({
             timeoutThreshold: input.timeoutThreshold ?? 5000,
             maintenanceMode: input.maintenanceMode ?? false,
             debugMode: input.debugMode ?? false,
+            autoRefresh: input.autoRefresh ?? true,
+            refreshInterval: input.refreshInterval ?? 30,
+            emailAlerts: input.emailAlerts ?? false,
+            slackAlerts: input.slackAlerts ?? false,
+            criticalThreshold: input.criticalThreshold ?? 50,
+            warningThreshold: input.warningThreshold ?? 80,
             updatedBy: ctx.session.user.id,
           }
         })
@@ -88,6 +107,12 @@ export const systemSettingsRouter = createTRPCRouter({
           timeoutThreshold: 5000,
           maintenanceMode: true,
           debugMode: false,
+          autoRefresh: true,
+          refreshInterval: 30,
+          emailAlerts: false,
+          slackAlerts: false,
+          criticalThreshold: 50,
+          warningThreshold: 80,
           updatedBy: ctx.session.user.id,
         }
       })
@@ -119,6 +144,12 @@ export const systemSettingsRouter = createTRPCRouter({
           timeoutThreshold: 5000,
           maintenanceMode: false,
           debugMode: true,
+          autoRefresh: true,
+          refreshInterval: 30,
+          emailAlerts: false,
+          slackAlerts: false,
+          criticalThreshold: 50,
+          warningThreshold: 80,
           updatedBy: ctx.session.user.id,
         }
       })

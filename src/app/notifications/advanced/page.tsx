@@ -209,7 +209,7 @@ function NotificationTypeChart({ stats }: { stats: any }) {
     system: { bg: 'bg-gray-500', text: 'text-gray-700 dark:text-gray-300' }
   }
 
-  const total = Object.values(stats.byType).reduce((sum: number, count: any) => sum + count, 0)
+  const total = stats.byType ? Object.values(stats.byType).reduce((sum: number, count: any) => sum + count, 0) : 0
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-6">
@@ -298,7 +298,7 @@ function RecentActivity({ activities }: { activities: any[] }) {
                     {activity.title}
                   </p>
                   <div className="flex items-center space-x-2 ml-2">
-                    {activity.read ? (
+                    {activity.isRead ? (
                       <EyeIcon className="h-4 w-4 text-gray-400" />
                     ) : (
                       <EyeSlashIcon className="h-4 w-4 text-blue-600 dark:text-blue-400" />

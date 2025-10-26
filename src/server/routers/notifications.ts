@@ -24,34 +24,17 @@ export const notificationsRouter = createTRPCRouter({
       )
     }
 
-    // Transform to match our enhanced notification preferences interface
+    // Return the database fields directly
     return {
       id: preferences.id,
       userId: preferences.userId,
       emailEnabled: preferences.emailEnabled,
-      smsEnabled: false, // Not in current schema
-      webhookEnabled: false, // Not in current schema
-      slackEnabled: false, // Not in current schema
-      preferences: {
-        service_down: preferences.offlineToOnline ? ['in_app', 'email'] : ['in_app'],
-        service_up: preferences.onlineToOffline ? ['in_app'] : [],
-        slow_response: preferences.warningAlerts ? ['in_app'] : [],
-        maintenance: ['in_app'],
-        security: preferences.systemAlerts ? ['in_app', 'email'] : ['in_app'],
-        user_action: ['in_app'],
-        system: preferences.systemAlerts ? ['in_app', 'email'] : ['in_app']
-      },
-      quietHours: {
-        enabled: false,
-        startTime: '22:00',
-        endTime: '08:00',
-        timezone: 'UTC'
-      },
-      digestSettings: {
-        enabled: false,
-        frequency: 'daily' as const,
-        time: '09:00'
-      },
+      statusChanges: preferences.statusChanges,
+      onlineToOffline: preferences.onlineToOffline,
+      offlineToOnline: preferences.offlineToOnline,
+      errorAlerts: preferences.errorAlerts,
+      warningAlerts: preferences.warningAlerts,
+      systemAlerts: preferences.systemAlerts,
       createdAt: preferences.createdAt,
       updatedAt: preferences.updatedAt
     }
@@ -323,10 +306,10 @@ export const notificationsRouter = createTRPCRouter({
   getById: protectedProcedure
     .input(commonSchemas.id)
     .query(async ({ ctx, input }) => {
-      const notification = await ctx.db.notification.findUnique({
-        where: { 
+      const notification = await ctx.db.notification.findFirst({
+        where: {
           id: input.id,
-          userId: ctx.session.user.id 
+          userId: ctx.session.user.id
         }
       })
 

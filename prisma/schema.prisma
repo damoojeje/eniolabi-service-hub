@@ -180,14 +180,23 @@ model Notification {
 model SystemSettings {
   id                    String   @id @default(cuid())
   healthCheckInterval   Int      @default(300)        // seconds
-  notificationRetention Int      @default(30)         // days  
+  notificationRetention Int      @default(30)         // days
   maxRetryAttempts      Int      @default(3)
   timeoutThreshold      Int      @default(5000)       // milliseconds
   maintenanceMode       Boolean  @default(false)
   debugMode             Boolean  @default(false)
+
+  // Health Monitoring Settings
+  autoRefresh           Boolean  @default(true)
+  refreshInterval       Int      @default(30)         // seconds
+  emailAlerts           Boolean  @default(false)
+  slackAlerts           Boolean  @default(false)
+  criticalThreshold     Int      @default(50)         // 0-100
+  warningThreshold      Int      @default(80)         // 0-100
+
   updatedAt             DateTime @updatedAt
   updatedBy             String?  // User ID who last updated
-  
+
   @@map("system_settings")
 }
 

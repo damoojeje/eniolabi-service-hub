@@ -66,13 +66,13 @@ export function useSystemSettings() {
   return {
     // Data
     settings,
-    status,
+    status: systemStatus,
 
     // Loading states
     isLoading: isLoadingSettings || isLoadingStatus,
-    isUpdating: updateSettingsMutation.isLoading,
-    isTogglingMaintenance: toggleMaintenanceModeMutation.isLoading,
-    isTogglingDebug: toggleDebugModeMutation.isLoading,
+    isUpdating: updateSettingsMutation.isPending,
+    isTogglingMaintenance: toggleMaintenanceModeMutation.isPending,
+    isTogglingDebug: toggleDebugModeMutation.isPending,
 
     // Error states
     error: settingsError || statusError,

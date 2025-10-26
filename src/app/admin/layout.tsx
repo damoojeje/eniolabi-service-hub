@@ -4,6 +4,7 @@ import React from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { useNotifications } from '@/contexts/NotificationContext'
+import AdminSidebar from '@/components/navigation/AdminSidebar'
 
 export default function AdminLayout({
   children,
@@ -43,8 +44,11 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {children}
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex">
+      <AdminSidebar />
+      <div className="flex-1 overflow-x-hidden">
+        {children}
+      </div>
     </div>
   )
 }
