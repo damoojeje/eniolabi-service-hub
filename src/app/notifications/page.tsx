@@ -358,14 +358,14 @@ export default function NotificationsPage() {
                     className="px-3 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 disabled:bg-green-300 text-sm font-medium transition-colors"
                   >
                     <CheckIcon className="h-4 w-4 inline mr-1" />
-                    Mark Read
+                    {bulkActionMutation.isPending ? 'Processing...' : 'Mark Read'}
                   </button>
                   <button
                     onClick={handleBulkMarkUnread}
                     disabled={bulkActionMutation.isPending}
                     className="px-3 py-1 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 disabled:bg-yellow-300 text-sm font-medium transition-colors"
                   >
-                    Mark Unread
+                    {bulkActionMutation.isPending ? 'Processing...' : 'Mark Unread'}
                   </button>
                   <button
                     onClick={handleBulkDelete}
@@ -373,7 +373,7 @@ export default function NotificationsPage() {
                     className="px-3 py-1 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:bg-red-300 text-sm font-medium transition-colors"
                   >
                     <TrashIcon className="h-4 w-4 inline mr-1" />
-                    Delete
+                    {bulkActionMutation.isPending ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </div>
@@ -469,7 +469,7 @@ export default function NotificationsPage() {
                                 className="text-xs text-yellow-600 dark:text-yellow-400 hover:text-yellow-700 dark:hover:text-yellow-300 font-medium disabled:opacity-50"
                                 title="Mark as unread"
                               >
-                                Mark Unread
+                                {markAsUnreadMutation.isPending ? '...' : 'Mark Unread'}
                               </button>
                             ) : (
                               <button
@@ -479,7 +479,7 @@ export default function NotificationsPage() {
                                 title="Mark as read"
                               >
                                 <CheckIcon className="h-4 w-4 inline mr-1" />
-                                Mark Read
+                                {markAsReadMutation.isPending ? '...' : 'Mark Read'}
                               </button>
                             )}
                             <button
@@ -489,7 +489,7 @@ export default function NotificationsPage() {
                               title="Delete notification"
                             >
                               <TrashIcon className="h-4 w-4 inline mr-1" />
-                              Delete
+                              {deleteMutation.isPending ? '...' : 'Delete'}
                             </button>
                           </div>
                         </div>

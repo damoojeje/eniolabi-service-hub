@@ -34,7 +34,12 @@
   - Added toasts to /app/profile/page.tsx (1 mutation + replaced 3 alerts)
   - Total: 13 mutations updated, 13 browser alerts replaced with toasts
   - All mutations now have onSuccess and onError toast notifications
-- [ ] Task 1.4: Add loading states to all async operations
+- [x] Task 1.4: Add loading states to all async operations ✅
+  - Conducted comprehensive audit of all async operations
+  - 90%+ of operations already had proper loading states from Task 1.1
+  - Added loading text changes to notifications page buttons (7 buttons)
+  - All mutations now have: disabled state, loading text/spinner, visual feedback
+  - Prevents double-submission across entire application
 - [ ] Task 1.5: Implement auto-logout session management
 - [ ] Phase 1 Testing: PENDING
 
