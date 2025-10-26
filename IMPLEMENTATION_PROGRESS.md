@@ -22,7 +22,10 @@
   - [x] Notification preference toggles (Notifications Settings) - Auto-save enabled
   - [x] Delete All Notifications button (Notifications) - Created with modal
   - [x] Clear Archive button (Notifications) - Created with modal
-- [ ] Task 1.2: Fix audit logs data structure error
+- [x] Task 1.2: Fix audit logs data structure error ✅
+  - Already fixed in previous session - backend returns flat array, frontend expects flat array
+  - Verified: page loads successfully, 51 audit logs in database, no console errors
+  - Data structure is correct: auditLogs directly contains array with user relations
 - [ ] Task 1.3: Add toast notifications to all mutations
 - [ ] Task 1.4: Add loading states to all async operations
 - [ ] Task 1.5: Implement auto-logout session management
