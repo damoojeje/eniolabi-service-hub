@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, FormEvent, useEffect } from 'react'
+import { useState, FormEvent, useEffect, Suspense } from 'react'
 import { signIn, getSession } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import AppleClock from '@/components/ui/AppleClock'
 import { useTheme } from '@/contexts/ThemeContext'
 
-export default function SignIn() {
+function SignInForm() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -15,7 +15,8 @@ export default function SignIn() {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [mounted, setMounted] = useState(false)
   const router = useRouter()
-  
+  const searchParams = useSearchParams()
+
   const { theme, toggleTheme } = useTheme()
   const isDarkMode = theme === 'dark'
 
@@ -31,6 +32,14 @@ export default function SignIn() {
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  // Check for session expiry message
+  useEffect(() => {
+    const expired = searchParams.get('expired')
+    if (expired === 'true') {
+      setError('Your session has expired due to inactivity. Please sign in again.')
+    }
+  }, [searchParams])
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -301,5 +310,13 @@ export default function SignIn() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function SignIn() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+      <SignInForm />
+    </Suspense>
   )
 }

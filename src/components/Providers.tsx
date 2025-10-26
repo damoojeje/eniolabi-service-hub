@@ -6,6 +6,7 @@ import { httpBatchLink } from '@trpc/client'
 import { trpc } from '@/lib/trpc'
 import superjson from 'superjson'
 import SessionProvider from './SessionProvider'
+import SessionTimeoutWrapper from './SessionTimeoutWrapper'
 import { ThemeProvider } from '@/contexts/ThemeContext'
 import { NotificationProvider } from '@/contexts/NotificationContext'
 import { AdminProvider } from '@/contexts/AdminContext'
@@ -60,7 +61,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
             <trpc.Provider client={trpcClient} queryClient={queryClient}>
               <QueryClientProvider client={queryClient}>
                 <SessionProvider>
-                  {children}
+                  <SessionTimeoutWrapper>
+                    {children}
+                  </SessionTimeoutWrapper>
                 </SessionProvider>
               </QueryClientProvider>
             </trpc.Provider>
