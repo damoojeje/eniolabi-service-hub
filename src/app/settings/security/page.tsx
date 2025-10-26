@@ -16,9 +16,11 @@ import {
 } from '@heroicons/react/24/outline'
 import SessionsModal from '@/components/modals/SessionsModal'
 import LoginHistoryModal from '@/components/modals/LoginHistoryModal'
+import { useNotifications } from '@/contexts/NotificationContext'
 
 export default function SecuritySettingsPage() {
   const router = useRouter()
+  const { addToast } = useNotifications()
   const [showSetup, setShowSetup] = useState(false)
   const [setupData, setSetupData] = useState<{
     qrCode: string
@@ -50,33 +52,58 @@ export default function SecuritySettingsPage() {
     onSuccess: (data) => {
       setSetupData(data)
       setShowSetup(true)
+      addToast({
+        type: 'success',
+        title: 'Setup Initialized',
+        message: 'Two-factor authentication setup has been initialized'
+      })
     },
     onError: (error) => {
-      alert('Error initializing 2FA: ' + error.message)
+      addToast({
+        type: 'error',
+        title: 'Initialization Failed',
+        message: error.message || 'Failed to initialize two-factor authentication'
+      })
     },
   })
 
   const enableTwoFactorMutation = trpc.twoFactor.enableTwoFactor.useMutation({
     onSuccess: () => {
-      alert('Two-factor authentication enabled successfully!')
       setShowSetup(false)
       setShowBackupCodes(true)
       refetchStatus()
+      addToast({
+        type: 'success',
+        title: '2FA Enabled',
+        message: 'Two-factor authentication has been enabled successfully'
+      })
     },
     onError: (error) => {
-      alert('Error enabling 2FA: ' + error.message)
+      addToast({
+        type: 'error',
+        title: 'Enable Failed',
+        message: error.message || 'Failed to enable two-factor authentication'
+      })
     },
   })
 
   const disableTwoFactorMutation = trpc.twoFactor.disableTwoFactor.useMutation({
     onSuccess: () => {
-      alert('Two-factor authentication disabled')
       setShowDisableModal(false)
       setDisableToken('')
       refetchStatus()
+      addToast({
+        type: 'success',
+        title: '2FA Disabled',
+        message: 'Two-factor authentication has been disabled'
+      })
     },
     onError: (error) => {
-      alert('Error disabling 2FA: ' + error.message)
+      addToast({
+        type: 'error',
+        title: 'Disable Failed',
+        message: error.message || 'Failed to disable two-factor authentication'
+      })
     },
   })
 
@@ -84,9 +111,18 @@ export default function SecuritySettingsPage() {
     onSuccess: (data) => {
       setSetupData({ qrCode: '', secret: '', backupCodes: data.backupCodes })
       setShowBackupCodes(true)
+      addToast({
+        type: 'success',
+        title: 'Backup Codes Regenerated',
+        message: 'New backup codes have been generated successfully'
+      })
     },
     onError: (error) => {
-      alert('Error regenerating backup codes: ' + error.message)
+      addToast({
+        type: 'error',
+        title: 'Regeneration Failed',
+        message: error.message || 'Failed to regenerate backup codes'
+      })
     },
   })
 
@@ -97,7 +133,11 @@ export default function SecuritySettingsPage() {
   const handleEnableTwoFactor = () => {
     if (!setupData) return
     if (verificationToken.length !== 6) {
-      alert('Please enter a 6-digit code')
+      addToast({
+        type: 'error',
+        title: 'Invalid Code',
+        message: 'Please enter a 6-digit code'
+      })
       return
     }
 
@@ -110,7 +150,11 @@ export default function SecuritySettingsPage() {
 
   const handleDisableTwoFactor = () => {
     if (disableToken.length !== 6) {
-      alert('Please enter a 6-digit code')
+      addToast({
+        type: 'error',
+        title: 'Invalid Code',
+        message: 'Please enter a 6-digit code'
+      })
       return
     }
 
@@ -126,7 +170,11 @@ export default function SecuritySettingsPage() {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text)
-    alert('Copied to clipboard!')
+    addToast({
+      type: 'success',
+      title: 'Copied',
+      message: 'Copied to clipboard successfully'
+    })
   }
 
   const downloadBackupCodes = () => {
@@ -569,15 +617,27 @@ export default function SecuritySettingsPage() {
                 <button
                   onClick={() => {
                     if (passwordData.newPassword !== passwordData.confirmPassword) {
-                      alert('Passwords do not match')
+                      addToast({
+                        type: 'error',
+                        title: 'Password Mismatch',
+                        message: 'Passwords do not match'
+                      })
                       return
                     }
                     if (passwordData.newPassword.length < 6) {
-                      alert('Password must be at least 6 characters')
+                      addToast({
+                        type: 'error',
+                        title: 'Invalid Password',
+                        message: 'Password must be at least 6 characters'
+                      })
                       return
                     }
                     // TODO: Implement password change mutation
-                    alert('Password change functionality will be implemented')
+                    addToast({
+                      type: 'info',
+                      title: 'Not Implemented',
+                      message: 'Password change functionality will be implemented'
+                    })
                     setShowPasswordChange(false)
                     setPasswordData({currentPassword: '', newPassword: '', confirmPassword: ''})
                   }}

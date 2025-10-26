@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from 'react'
 import { trpc } from '@/lib/trpc'
+import { useNotifications } from '@/contexts/NotificationContext'
 import BackButton from '@/components/navigation/BackButton'
 import {
   BellIcon,
@@ -92,20 +93,45 @@ function BulkActionsPanel({ onMarkAllAsRead, onDeleteOld }: {
   onMarkAllAsRead: () => void
   onDeleteOld: () => void
 }) {
+  const { addToast } = useNotifications()
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteOlderThan, setDeleteOlderThan] = useState<number>(30)
 
   const markAllAsReadMutation = trpc.notifications.markAllAsRead.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       // Refresh notifications
       onMarkAllAsRead()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: `${data.affected} notification(s) marked as read`
+      })
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to mark all as read'
+      })
     }
   })
 
   const deleteOldMutation = trpc.notifications.deleteOldNotifications.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       setShowDeleteConfirm(false)
       onDeleteOld()
+      addToast({
+        type: 'success',
+        title: 'Deleted',
+        message: `${data.deleted} old notification(s) deleted successfully`
+      })
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to delete old notifications'
+      })
     }
   })
 

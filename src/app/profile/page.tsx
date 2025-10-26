@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import { trpc } from '@/lib/trpc'
 import BackButton from '@/components/navigation/BackButton'
+import { useNotifications } from '@/contexts/NotificationContext'
 
 export default function ProfilePage() {
   const { data: session, status, update } = useSession()
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { addToast } = useNotifications()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -48,9 +50,18 @@ export default function ProfilePage() {
 
       // Update session to persist the image across pages
       await update()
+      addToast({
+        type: 'success',
+        title: 'Profile Updated',
+        message: 'Your profile has been updated successfully'
+      })
     },
     onError: (error) => {
-      alert(`Failed to update profile: ${error.message}`)
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: error.message || 'Failed to update profile'
+      })
     },
   })
 
@@ -109,7 +120,11 @@ export default function ProfilePage() {
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file')
+      addToast({
+        type: 'error',
+        title: 'Invalid File',
+        message: 'Please select an image file'
+      })
       return
     }
 
@@ -159,9 +174,17 @@ export default function ProfilePage() {
       })
     } catch (error) {
       if (error instanceof Error) {
-        alert(`Failed to upload avatar: ${error.message}`)
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: error.message
+        })
       } else {
-        alert('Failed to upload avatar: Unknown error occurred')
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: 'Failed to upload avatar'
+        })
       }
     } finally {
       setUploading(false)

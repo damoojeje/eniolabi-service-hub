@@ -13,6 +13,7 @@ import {
   PencilIcon
 } from '@heroicons/react/24/outline'
 import BackButton from '@/components/navigation/BackButton'
+import { useNotifications } from '@/contexts/NotificationContext'
 
 export default function SettingsPage() {
   const { data: session, status, update } = useSession()
@@ -20,6 +21,7 @@ export default function SettingsPage() {
   const { theme, toggleTheme } = useTheme()
   const isDarkMode = theme === 'dark'
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { addToast } = useNotifications()
 
   // Profile state
   const [name, setName] = useState('')
@@ -59,9 +61,18 @@ export default function SettingsPage() {
       setProfileSuccess(true)
       setIsEditingProfile(false)
       setTimeout(() => setProfileSuccess(false), 3000)
+      addToast({
+        type: 'success',
+        title: 'Profile Updated',
+        message: 'Your profile has been updated successfully'
+      })
     },
     onError: (error) => {
-      alert(`Failed to update profile: ${error.message}`)
+      addToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: error.message || 'Failed to update profile'
+      })
     },
   })
 
@@ -74,10 +85,20 @@ export default function SettingsPage() {
       setNewPassword('')
       setConfirmPassword('')
       setTimeout(() => setPasswordSuccess(false), 3000)
+      addToast({
+        type: 'success',
+        title: 'Password Changed',
+        message: 'Your password has been changed successfully'
+      })
     },
     onError: (error) => {
       setPasswordError(error.message)
       setPasswordSuccess(false)
+      addToast({
+        type: 'error',
+        title: 'Password Change Failed',
+        message: error.message || 'Failed to change password'
+      })
     },
   })
 
@@ -151,7 +172,11 @@ export default function SettingsPage() {
     if (!file) return
 
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file')
+      addToast({
+        type: 'error',
+        title: 'Invalid File',
+        message: 'Please select an image file'
+      })
       return
     }
 
@@ -195,9 +220,17 @@ export default function SettingsPage() {
       })
     } catch (error) {
       if (error instanceof Error) {
-        alert(`Failed to upload avatar: ${error.message}`)
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: error.message
+        })
       } else {
-        alert('Failed to upload avatar')
+        addToast({
+          type: 'error',
+          title: 'Upload Failed',
+          message: 'Failed to upload avatar'
+        })
       }
     } finally {
       setUploading(false)

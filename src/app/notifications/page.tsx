@@ -4,6 +4,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { trpc } from '@/lib/trpc'
+import { useNotifications } from '@/contexts/NotificationContext'
 import AppleClock from '@/components/ui/AppleClock'
 import ThemeToggle from '@/components/ui/ThemeToggle'
 import Link from 'next/link'
@@ -23,6 +24,7 @@ import {
 export default function NotificationsPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
+  const { addToast } = useNotifications()
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all')
   const [selectedNotifications, setSelectedNotifications] = useState<Set<string>>(new Set())
 
@@ -38,29 +40,77 @@ export default function NotificationsPage() {
     onSuccess: () => {
       refetch()
       refetchStats()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: 'Notification marked as read'
+      })
     },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to mark notification as read'
+      })
+    }
   })
 
   const markAsUnreadMutation = trpc.notifications.markAsUnread.useMutation({
     onSuccess: () => {
       refetch()
       refetchStats()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: 'Notification marked as unread'
+      })
     },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to mark notification as unread'
+      })
+    }
   })
 
   const deleteMutation = trpc.notifications.delete.useMutation({
     onSuccess: () => {
       refetch()
       refetchStats()
+      addToast({
+        type: 'success',
+        title: 'Deleted',
+        message: 'Notification deleted successfully'
+      })
     },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to delete notification'
+      })
+    }
   })
 
   const bulkActionMutation = trpc.notifications.bulkAction.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       setSelectedNotifications(new Set())
       refetch()
       refetchStats()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: `${data.affected} notification(s) updated successfully`
+      })
     },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to perform bulk action'
+      })
+    }
   })
 
   useEffect(() => {
