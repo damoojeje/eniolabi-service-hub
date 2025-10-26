@@ -410,6 +410,18 @@ export const notificationsRouter = createTRPCRouter({
       return { success: true, affected: result.count }
     }),
 
+  // Delete all notifications for current user
+  deleteAll: protectedProcedure
+    .mutation(async ({ ctx }) => {
+      const result = await ctx.db.notification.deleteMany({
+        where: {
+          userId: ctx.session.user.id
+        }
+      })
+
+      return { success: true, affected: result.count }
+    }),
+
   // Admin: Get notification rules
   getRules: adminProcedure
     .query(async ({ ctx }) => {

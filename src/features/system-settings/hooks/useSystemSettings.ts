@@ -1,11 +1,13 @@
 import { useSession } from 'next-auth/react'
 import { api } from '@/lib/trpc'
 import { useErrorTracker } from '@/hooks/useErrorTracker'
+import { useNotifications } from '@/contexts/NotificationContext'
 
 export function useSystemSettings() {
   const { data: session, status } = useSession()
   const utils = api.useUtils()
   const errorTracker = useErrorTracker()
+  const { addToast } = useNotifications()
 
   // Only enable queries if user is authenticated
   const isAuthenticated = status === 'authenticated' && !!session
@@ -35,31 +37,65 @@ export function useSystemSettings() {
     onSuccess: () => {
       utils.systemSettings.get.invalidate()
       utils.systemSettings.getStatus.invalidate()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: 'Settings saved successfully'
+      })
     },
     onError: (error) => {
       errorTracker.track(error, 'Failed to update system settings')
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to save settings'
+      })
     }
   })
 
   // Toggle maintenance mode
   const toggleMaintenanceModeMutation = api.systemSettings.toggleMaintenanceMode.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       utils.systemSettings.get.invalidate()
       utils.systemSettings.getStatus.invalidate()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: data?.maintenanceMode
+          ? 'Maintenance mode enabled'
+          : 'Maintenance mode disabled'
+      })
     },
     onError: (error) => {
       errorTracker.track(error, 'Failed to toggle maintenance mode')
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to toggle maintenance mode'
+      })
     }
   })
 
   // Toggle debug mode
   const toggleDebugModeMutation = api.systemSettings.toggleDebugMode.useMutation({
-    onSuccess: () => {
+    onSuccess: (data) => {
       utils.systemSettings.get.invalidate()
       utils.systemSettings.getStatus.invalidate()
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: data?.debugMode
+          ? 'Debug mode enabled'
+          : 'Debug mode disabled'
+      })
     },
     onError: (error) => {
       errorTracker.track(error, 'Failed to toggle debug mode')
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to toggle debug mode'
+      })
     }
   })
 

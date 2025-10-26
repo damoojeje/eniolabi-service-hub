@@ -11,6 +11,8 @@ export default function NotificationSettings() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const [hasChanges, setHasChanges] = useState(false)
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false)
+  const [showClearArchiveModal, setShowClearArchiveModal] = useState(false)
 
   const { data: preferences, isLoading } = trpc.notifications.getPreferences.useQuery(undefined, {
     enabled: !!session,
@@ -26,7 +28,29 @@ export default function NotificationSettings() {
     },
   })
 
+  const updatePreferenceImmediate = trpc.notifications.updatePreferences.useMutation({
+    onSuccess: () => {
+      utils.notifications.getPreferences.invalidate()
+    },
+  })
+
   const sendTestNotification = trpc.notifications.sendTestNotification.useMutation()
+
+  const deleteAll = trpc.notifications.deleteAll.useMutation({
+    onSuccess: (data) => {
+      setShowDeleteAllModal(false)
+      utils.notifications.getAll.invalidate()
+      utils.notifications.getStats.invalidate()
+    }
+  })
+
+  const deleteAllRead = trpc.notifications.deleteAllRead.useMutation({
+    onSuccess: (data) => {
+      setShowClearArchiveModal(false)
+      utils.notifications.getAll.invalidate()
+      utils.notifications.getStats.invalidate()
+    }
+  })
 
   const [formData, setFormData] = useState({
     emailEnabled: true,
@@ -66,11 +90,14 @@ export default function NotificationSettings() {
   }, [preferences, initialized])
 
   const handleChange = (field: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: !(prev as any)[field]
-    }))
-    setHasChanges(true)
+    const newValue = !(formData as any)[field]
+    const newFormData = {
+      ...formData,
+      [field]: newValue
+    }
+    setFormData(newFormData)
+    // Immediately save to backend
+    updatePreferenceImmediate.mutate(newFormData)
   }
 
   const handleSave = () => {
@@ -132,7 +159,13 @@ export default function NotificationSettings() {
           <div className="bg-apple-surface dark:bg-gray-800 rounded-lg shadow p-6 transition-colors">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-apple-secondary dark:text-white">Email Notifications</h2>
-              <div className="flex space-x-2">
+              <div className="flex items-center space-x-3">
+                {updatePreferenceImmediate.isPending && (
+                  <span className="text-sm text-blue-600 dark:text-blue-400">Saving...</span>
+                )}
+                {updatePreferenceImmediate.isSuccess && !updatePreferenceImmediate.isPending && (
+                  <span className="text-sm text-green-600 dark:text-green-400">✓ Saved</span>
+                )}
                 <button
                   onClick={handleTestNotification}
                   disabled={sendTestNotification.isPending}
@@ -140,15 +173,6 @@ export default function NotificationSettings() {
                 >
                   {sendTestNotification.isPending ? 'Sending...' : 'Send Test'}
                 </button>
-                {hasChanges && (
-                  <button
-                    onClick={handleSave}
-                    disabled={updatePreferences.isPending}
-                    className="px-4 py-2 text-sm bg-apple-primary dark:bg-blue-600 text-white rounded-lg hover:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                  >
-                    {updatePreferences.isPending ? 'Saving...' : 'Save Changes'}
-                  </button>
-                )}
               </div>
             </div>
 
@@ -165,12 +189,6 @@ export default function NotificationSettings() {
               </div>
             )}
 
-            {/* Save confirmation */}
-            {updatePreferences.isSuccess && !hasChanges && (
-              <div className="mb-4 p-3 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-400 rounded-lg text-sm">
-                ✅ Notification preferences saved successfully!
-              </div>
-            )}
 
             {/* Master Switch */}
             <div className="space-y-4">
@@ -307,15 +325,105 @@ export default function NotificationSettings() {
                       <li>Notifications are sent to: <strong>{session.user.email}</strong></li>
                       <li>Only ADMIN and POWER_USER roles receive service notifications</li>
                       <li>Use the "Send Test" button to verify your email settings</li>
-                      <li>Changes are saved automatically when you click "Save Changes"</li>
+                      <li>Changes are saved automatically when you toggle settings</li>
                     </ul>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Danger Zone */}
+          <div className="mt-6 bg-red-50 dark:bg-red-900/20 rounded-lg shadow p-6 transition-colors border border-red-200 dark:border-red-800">
+            <h2 className="text-lg font-semibold text-red-900 dark:text-red-300 mb-4">Danger Zone</h2>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-medium text-red-900 dark:text-red-300">Delete All Notifications</h3>
+                  <p className="text-sm text-red-700 dark:text-red-400">Permanently delete all your notifications (read and unread)</p>
+                </div>
+                <button
+                  onClick={() => setShowDeleteAllModal(true)}
+                  disabled={deleteAll.isPending}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+                >
+                  {deleteAll.isPending ? 'Deleting...' : 'Delete All'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-medium text-red-900 dark:text-red-300">Clear Archive</h3>
+                  <p className="text-sm text-red-700 dark:text-red-400">Delete all read notifications (keeps unread notifications)</p>
+                </div>
+                <button
+                  onClick={() => setShowClearArchiveModal(true)}
+                  disabled={deleteAllRead.isPending}
+                  className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 transition-colors"
+                >
+                  {deleteAllRead.isPending ? 'Clearing...' : 'Clear Archive'}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </main>
+
+      {/* Delete All Confirmation Modal */}
+      {showDeleteAllModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 max-w-md w-full">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Delete All Notifications?</h3>
+            <p className="text-gray-600 dark:text-gray-300 mb-6">
+              This will permanently delete all your notifications (read and unread). This action cannot be undone.
+            </p>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowDeleteAllModal(false)}
+                disabled={deleteAll.isPending}
+                className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteAll.mutate()}
+                disabled={deleteAll.isPending}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {deleteAll.isPending ? 'Deleting...' : 'Delete All'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Archive Confirmation Modal */}
+      {showClearArchiveModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6 max-w-md w-full">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Clear Archive?</h3>
+            <p className="text-gray-600 dark:text-gray-300 mb-6">
+              This will delete all read notifications. Unread notifications will be kept. This action cannot be undone.
+            </p>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowClearArchiveModal(false)}
+                disabled={deleteAllRead.isPending}
+                className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteAllRead.mutate()}
+                disabled={deleteAllRead.isPending}
+                className="flex-1 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 transition-colors"
+              >
+                {deleteAllRead.isPending ? 'Clearing...' : 'Clear Archive'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

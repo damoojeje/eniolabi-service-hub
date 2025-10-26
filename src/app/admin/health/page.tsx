@@ -920,12 +920,56 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
     }
   })
 
+  // Individual mutation for immediate toggle updates
+  const { mutate: updateSetting, isPending: isUpdatingSetting } = trpc.systemSettings.update.useMutation({
+    onSuccess: () => {
+      addToast({
+        type: 'success',
+        title: 'Setting Updated',
+        message: 'Setting has been updated successfully'
+      })
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to update setting'
+      })
+    }
+  })
+
   const handleSave = () => {
     saveSettings({
       autoRefresh,
       refreshInterval,
       emailAlerts,
       slackAlerts,
+      criticalThreshold,
+      warningThreshold
+    })
+  }
+
+  const handleToggleEmailAlerts = () => {
+    const newValue = !emailAlerts
+    setEmailAlerts(newValue)
+    updateSetting({
+      emailAlerts: newValue,
+      slackAlerts,
+      autoRefresh,
+      refreshInterval,
+      criticalThreshold,
+      warningThreshold
+    })
+  }
+
+  const handleToggleSlackAlerts = () => {
+    const newValue = !slackAlerts
+    setSlackAlerts(newValue)
+    updateSetting({
+      emailAlerts,
+      slackAlerts: newValue,
+      autoRefresh,
+      refreshInterval,
       criticalThreshold,
       warningThreshold
     })
@@ -1011,10 +1055,11 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
               </p>
             </div>
             <button
-              onClick={() => setEmailAlerts(!emailAlerts)}
+              onClick={handleToggleEmailAlerts}
+              disabled={isUpdatingSetting}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                 emailAlerts ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
-              }`}
+              } ${isUpdatingSetting ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
@@ -1034,10 +1079,11 @@ function HealthSettings({ systemHealth, isLoading }: { systemHealth: any, isLoad
               </p>
             </div>
             <button
-              onClick={() => setSlackAlerts(!slackAlerts)}
+              onClick={handleToggleSlackAlerts}
+              disabled={isUpdatingSetting}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                 slackAlerts ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700'
-              }`}
+              } ${isUpdatingSetting ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
