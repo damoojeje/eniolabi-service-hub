@@ -76,18 +76,9 @@ export const createTRPCContext = async (opts: { req: NextRequest }): Promise<Con
     }
   }
 
-  // For debugging, temporarily enable logs to see what's happening
-  console.log('🔐 tRPC Context Debug:')
-  console.log('   Session Token:', sessionToken ? 'EXISTS' : 'NULL')
-  console.log('   Session:', session ? 'EXISTS' : 'NULL')
-  console.log('   Request URL:', opts.req.url)
-  console.log('   Request Method:', opts.req.method)
-
-  if (session?.user) {
-    console.log('   ✅ User:', session.user.username, '| Role:', session.user.role)
-  } else {
-    console.log('   ❌ No session found - authentication will fail')
-    console.log('   Available cookies:', Object.keys(Object.fromEntries(cookieStore.getAll().map(cookie => [cookie.name, cookie.value]))))
+  // Log authentication failures in development only
+  if (!session?.user && process.env.NODE_ENV === 'development') {
+    console.warn('⚠️  tRPC: No session found for request:', opts.req.url)
   }
 
   return {
@@ -151,24 +142,12 @@ export const publicProcedure = t.procedure.use(debugMiddleware)
 // Middleware for authentication
 const isAuthenticated = t.middleware(({ next, ctx }) => {
   if (!ctx.session?.user) {
-    // Add debug logging for development
-    if (process.env.NODE_ENV === 'development') {
-      console.log('❌ tRPC Auth Failed - No session or user')
-      console.log('   Session exists:', !!ctx.session)
-      console.log('   User exists:', !!ctx.session?.user)
-    }
-    
     throw new TRPCError({
       code: 'UNAUTHORIZED',
       message: 'You must be logged in to access this resource',
     })
   }
-  
-  // Add debug logging for successful auth
-  if (process.env.NODE_ENV === 'development') {
-    console.log('✅ tRPC Auth Success - User:', ctx.session.user.username)
-  }
-  
+
   return next({
     ctx: {
       ...ctx,
