@@ -9,6 +9,7 @@ import { systemSettingsRouter } from './systemSettings'
 import { twoFactorRouter } from './twoFactor'
 import { authRouter } from './auth'
 import { auditLogsRouter } from './auditLogs'
+import { gamesRouter } from './games'
 
 export const appRouter = createTRPCRouter({
   services: servicesRouter,
@@ -21,6 +22,7 @@ export const appRouter = createTRPCRouter({
   twoFactor: twoFactorRouter,
   auth: authRouter,
   auditLogs: auditLogsRouter,
+  games: gamesRouter,
 })
 
 export type AppRouter = typeof appRouter

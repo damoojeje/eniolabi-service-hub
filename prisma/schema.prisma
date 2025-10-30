@@ -36,6 +36,7 @@ model User {
   assignedIncidents Incident[] @relation("IncidentAssignee")
   createdMaintenanceWindows MaintenanceWindow[] @relation("MaintenanceCreator")
   createdNotificationRules NotificationRule[] @relation("NotificationRuleCreator")
+  gamePlayers GamePlayer[]
   @@map("users")
 }
 
@@ -325,4 +326,82 @@ enum AuditAction {
   TWO_FACTOR_DISABLED
   SESSION_TERMINATED
   PERMISSION_CHANGE
+}
+
+// Games System Models
+
+enum GameType {
+  DRAUGHTS
+  LUDO
+}
+
+enum GameStatus {
+  WAITING      // Waiting for players
+  IN_PROGRESS  // Game is active
+  COMPLETED    // Game finished
+  ABANDONED    // Game was abandoned
+}
+
+enum GamePlayerStatus {
+  WAITING      // Waiting for game to start
+  ACTIVE       // Currently playing
+  WINNER       // Won the game
+  LOSER        // Lost the game
+  DRAW         // Game ended in draw
+  DISCONNECTED // Player disconnected
+}
+
+model Game {
+  id            String      @id @default(cuid())
+  type          GameType
+  status        GameStatus  @default(WAITING)
+  currentTurn   String?     // User ID of player whose turn it is
+  boardState    Json        // Current game board state
+  settings      Json?       // Game-specific settings
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  players       GamePlayer[]
+  moves         GameMove[]
+
+  @@index([status, createdAt])
+  @@index([type, status])
+  @@map("games")
+}
+
+model GamePlayer {
+  id           String            @id @default(cuid())
+  gameId       String
+  userId       String
+  playerNumber Int               // 1, 2, 3, 4 (depending on game)
+  color        String?           // Player color in game
+  status       GamePlayerStatus  @default(WAITING)
+  score        Int               @default(0)
+  joinedAt     DateTime          @default(now())
+  leftAt       DateTime?
+
+  game         Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, userId])
+  @@unique([gameId, playerNumber])
+  @@index([userId, joinedAt(sort: Desc)])
+  @@map("game_players")
+}
+
+model GameMove {
+  id          String   @id @default(cuid())
+  gameId      String
+  userId      String
+  moveNumber  Int
+  moveData    Json     // Move-specific data (from, to, captured pieces, etc.)
+  boardState  Json     // Board state after this move
+  timestamp   DateTime @default(now())
+
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId, moveNumber])
+  @@map("game_moves")
 }
