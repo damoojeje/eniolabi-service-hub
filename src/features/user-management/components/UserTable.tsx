@@ -7,7 +7,7 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { 
+import {
   UserIcon,
   PencilIcon,
   TrashIcon,
@@ -20,6 +20,9 @@ import {
 } from '@heroicons/react/24/outline'
 import { UserTableProps, User } from '../types/user.types'
 import { addCacheBusting, fixLocalhostUrl } from '@/shared/imageUtils'
+import Pagination from '@/components/ui/Pagination'
+
+const ITEMS_PER_PAGE = 15
 
 export function UserTable({
   users,
@@ -34,6 +37,7 @@ export function UserTable({
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   const [filter, setFilter] = useState('')
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
+  const [currentPage, setCurrentPage] = useState(1)
 
   const handleSort = (field: keyof User) => {
     if (field === sortField) {
@@ -73,7 +77,7 @@ export function UserTable({
   }
 
   const filteredAndSortedUsers = users
-    ?.filter(user => 
+    ?.filter(user =>
       user.username.toLowerCase().includes(filter.toLowerCase()) ||
       user.email.toLowerCase().includes(filter.toLowerCase()) ||
       (user.name && user.name.toLowerCase().includes(filter.toLowerCase()))
@@ -81,14 +85,26 @@ export function UserTable({
     .sort((a, b) => {
       const aValue = a[sortField]
       const bValue = b[sortField]
-      
+
       if (aValue === null || aValue === undefined) return 1
       if (bValue === null || bValue === undefined) return -1
-      
+
       if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1
       if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1
       return 0
     }) || []
+
+  // Pagination logic
+  const totalItems = filteredAndSortedUsers.length
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE)
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
+  const endIndex = startIndex + ITEMS_PER_PAGE
+  const paginatedUsers = filteredAndSortedUsers.slice(startIndex, endIndex)
+
+  // Reset to page 1 when filter or sort changes
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [filter, sortField, sortDirection])
 
   const getRoleIcon = (role: string) => {
     switch (role) {
@@ -230,7 +246,7 @@ export function UserTable({
             </tr>
           </thead>
           <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            {filteredAndSortedUsers.map((user) => (
+            {paginatedUsers.map((user) => (
               <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-150">
                 <td className="px-4 py-4">
                   {user.id !== currentUserId ? (
@@ -339,6 +355,19 @@ export function UserTable({
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               {filter ? 'Try adjusting your search criteria.' : 'Get started by creating your first user.'}
             </p>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="px-4 py-4 border-t border-gray-200 dark:border-gray-700">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              itemsPerPage={ITEMS_PER_PAGE}
+              onPageChange={setCurrentPage}
+            />
           </div>
         )}
       </div>

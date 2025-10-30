@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { trpc } from '@/lib/trpc'
 import { useTheme } from '@/contexts/ThemeContext'
 import BackButton from '@/components/navigation/BackButton'
+import Pagination from '@/components/ui/Pagination'
 import {
   ShieldCheckIcon,
   FunnelIcon,
@@ -19,6 +20,8 @@ import {
 
 type FilterType = 'all' | 'login' | 'security' | 'profile' | 'permissions'
 
+const ITEMS_PER_PAGE = 20
+
 export default function AuditLogsPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
@@ -28,6 +31,7 @@ export default function AuditLogsPage() {
   const [filterType, setFilterType] = useState<FilterType>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [dateRange, setDateRange] = useState<'today' | 'week' | 'month' | 'all'>('week')
+  const [currentPage, setCurrentPage] = useState(1)
 
   // tRPC query for audit logs
   const { data: auditLogs, isLoading, error: queryError } = trpc.auditLogs.getAll.useQuery({
@@ -82,6 +86,18 @@ export default function AuditLogsPage() {
     }
     return true
   })
+
+  // Pagination logic
+  const totalItems = filteredLogs.length
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE)
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
+  const endIndex = startIndex + ITEMS_PER_PAGE
+  const paginatedLogs = filteredLogs.slice(startIndex, endIndex)
+
+  // Reset to page 1 when filters change
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [filterType, searchQuery, dateRange])
 
   return (
     <div className={`min-h-screen transition-colors duration-300 ${
@@ -333,7 +349,7 @@ export default function AuditLogsPage() {
                     ? 'bg-gray-800 divide-gray-700'
                     : 'bg-white divide-gray-200'
                 }`}>
-                  {filteredLogs.map((log: any) => (
+                  {paginatedLogs.map((log: any) => (
                     <tr key={log.id} className={`transition-colors duration-300 ${
                       isDarkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'
                     }`}>
@@ -374,6 +390,18 @@ export default function AuditLogsPage() {
             </div>
           )}
         </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            itemsPerPage={ITEMS_PER_PAGE}
+            onPageChange={setCurrentPage}
+            className="mt-6"
+          />
+        )}
 
         {/* Summary Stats */}
         {filteredLogs.length > 0 && (

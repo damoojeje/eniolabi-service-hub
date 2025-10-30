@@ -7,6 +7,7 @@ import { trpc } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
 import AppleClock from '@/components/ui/AppleClock'
 import ThemeToggle from '@/components/ui/ThemeToggle'
+import Pagination from '@/components/ui/Pagination'
 import Link from 'next/link'
 import BackButton from '@/components/navigation/BackButton'
 import {
@@ -21,12 +22,15 @@ import {
   CheckCircleIcon
 } from '@heroicons/react/24/outline'
 
+const ITEMS_PER_PAGE = 20
+
 export default function NotificationsPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const { addToast } = useNotifications()
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all')
   const [selectedNotifications, setSelectedNotifications] = useState<Set<string>>(new Set())
+  const [currentPage, setCurrentPage] = useState(1)
 
   const { data: notifications, isLoading, refetch } = trpc.notifications.getAll.useQuery(undefined, {
     enabled: !!session,
@@ -139,6 +143,18 @@ export default function NotificationsPage() {
     if (filter === 'read') return n.isRead
     return true
   }) || []
+
+  // Pagination logic
+  const totalItems = filteredNotifications.length
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE)
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
+  const endIndex = startIndex + ITEMS_PER_PAGE
+  const paginatedNotifications = filteredNotifications.slice(startIndex, endIndex)
+
+  // Reset to page 1 when filter changes
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [filter])
 
   const handleToggleSelect = (id: string) => {
     const newSelected = new Set(selectedNotifications)
@@ -412,7 +428,7 @@ export default function NotificationsPage() {
                   </div>
                 )}
 
-                {filteredNotifications.map((notification: any) => (
+                {paginatedNotifications.map((notification: any) => (
                   <div
                     key={notification.id}
                     className={`bg-apple-surface dark:bg-gray-800 rounded-lg shadow p-4 transition-colors border-l-4 ${getPriorityColor(notification.priority)} ${
@@ -498,6 +514,18 @@ export default function NotificationsPage() {
                   </div>
                 ))}
               </>
+            )}
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setCurrentPage}
+                className="mt-6"
+              />
             )}
           </div>
         </div>
