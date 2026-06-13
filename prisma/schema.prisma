@@ -351,6 +351,12 @@ enum GamePlayerStatus {
   DISCONNECTED // Player disconnected
 }
 
+enum AIDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
 model Game {
   id            String      @id @default(cuid())
   type          GameType
@@ -379,6 +385,8 @@ model GamePlayer {
   color        String?           // Player color in game
   status       GamePlayerStatus  @default(WAITING)
   score        Int               @default(0)
+  isAI         Boolean           @default(false)  // Is this player a computer?
+  aiDifficulty AIDifficulty?     // AI difficulty level if isAI=true
   joinedAt     DateTime          @default(now())
   leftAt       DateTime?
 
@@ -404,4 +412,22 @@ model GameMove {
 
   @@index([gameId, moveNumber])
   @@map("game_moves")
+}
+
+model AccountRequest {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  organization String?
+  reason       String   @db.Text
+  phoneNumber  String?
+  status       String   @default("pending") // pending, approved, rejected
+  createdAt    DateTime @default(now())
+  reviewedAt   DateTime?
+  reviewedBy   String?  // Admin user ID
+  notes        String?  @db.Text // Admin notes
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("account_requests")
 }

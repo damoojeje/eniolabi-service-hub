@@ -8,10 +8,12 @@
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { GameType } from '@prisma/client'
+import { GameType, AIDifficulty } from '@/types/games'
 import {
   PlayIcon,
   ArrowLeftIcon,
+  UserIcon,
+  ComputerDesktopIcon,
 } from '@heroicons/react/24/outline'
 import { api } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
@@ -22,6 +24,8 @@ export default function NewGamePage() {
   const { data: session, status } = useSession()
   const { addToast } = useNotifications()
   const [selectedType, setSelectedType] = useState<GameType>(GameType.DRAUGHTS)
+  const [vsComputer, setVsComputer] = useState<boolean>(true) // Default to vs computer
+  const [aiDifficulty, setAIDifficulty] = useState<AIDifficulty>(AIDifficulty.MEDIUM)
 
   // Check authentication
   useEffect(() => {
@@ -76,7 +80,9 @@ export default function NewGamePage() {
   const handleCreateGame = () => {
     createGameMutation.mutate({
       type: selectedType,
-      settings: {}
+      settings: {},
+      vsComputer,
+      aiDifficulty: vsComputer ? aiDifficulty : undefined
     })
   }
 
@@ -158,6 +164,87 @@ export default function NewGamePage() {
               </button>
             </div>
 
+            {/* Opponent Selection */}
+            <div className="mb-8">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                Choose Opponent
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <button
+                  onClick={() => setVsComputer(true)}
+                  className={`p-4 rounded-lg border-2 transition-all duration-200 flex items-center justify-center ${
+                    vsComputer
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                  }`}
+                >
+                  <ComputerDesktopIcon className="w-6 h-6 mr-2" />
+                  <span className="font-medium">vs Computer</span>
+                </button>
+                <button
+                  onClick={() => setVsComputer(false)}
+                  className={`p-4 rounded-lg border-2 transition-all duration-200 flex items-center justify-center ${
+                    !vsComputer
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                      : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                  }`}
+                >
+                  <UserIcon className="w-6 h-6 mr-2" />
+                  <span className="font-medium">vs Human</span>
+                </button>
+              </div>
+            </div>
+
+            {/* AI Difficulty Selection (only show if vs computer) */}
+            {vsComputer && (
+              <div className="mb-8">
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                  AI Difficulty
+                </h3>
+                <div className="grid grid-cols-3 gap-3">
+                  <button
+                    onClick={() => setAIDifficulty(AIDifficulty.EASY)}
+                    className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                      aiDifficulty === AIDifficulty.EASY
+                        ? 'border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300'
+                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                    }`}
+                  >
+                    <div className="text-center">
+                      <div className="text-lg font-bold">Easy</div>
+                      <div className="text-xs mt-1 opacity-75">Beginner</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => setAIDifficulty(AIDifficulty.MEDIUM)}
+                    className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                      aiDifficulty === AIDifficulty.MEDIUM
+                        ? 'border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 dark:text-yellow-300'
+                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                    }`}
+                  >
+                    <div className="text-center">
+                      <div className="text-lg font-bold">Medium</div>
+                      <div className="text-xs mt-1 opacity-75">Intermediate</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => setAIDifficulty(AIDifficulty.HARD)}
+                    className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                      aiDifficulty === AIDifficulty.HARD
+                        ? 'border-red-500 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300'
+                        : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                    }`}
+                  >
+                    <div className="text-center">
+                      <div className="text-lg font-bold">Hard</div>
+                      <div className="text-xs mt-1 opacity-75">Expert</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Game Rules/Info */}
             <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-6 mb-6">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
@@ -196,7 +283,7 @@ export default function NewGamePage() {
               ) : (
                 <>
                   <PlayIcon className="w-5 h-5 mr-2" />
-                  Create Game
+                  {vsComputer ? `Play vs Computer (${aiDifficulty})` : 'Create Game for Human'}
                 </>
               )}
             </button>

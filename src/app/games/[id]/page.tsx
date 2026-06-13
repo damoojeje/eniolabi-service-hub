@@ -5,22 +5,27 @@
  * Play a specific game with real-time updates
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { GameType, GameStatus, GamePlayerStatus } from '@prisma/client'
+import { GameType, GameStatus, GamePlayerStatus } from '@/types/games'
 import {
   ArrowLeftIcon,
   UserIcon,
   TrophyIcon,
   ClockIcon,
   ExclamationTriangleIcon,
+  ArrowsPointingOutIcon,
+  ArrowsPointingInIcon,
 } from '@heroicons/react/24/outline'
 import { api } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
 import BackButton from '@/components/navigation/BackButton'
 import { DraughtsBoard } from '@/features/games/components/DraughtsBoard'
+import { LudoBoard } from '@/features/games/components/LudoBoard'
+import { useFullscreen } from '@/hooks/useFullscreen'
 import type { Move as DraughtsMove, BoardState as DraughtsBoardState } from '@/features/games/engines/draughts'
+import type { LudoBoardState, LudoPlayerColor } from '@/features/games/engines/ludo'
 
 export default function GamePage() {
   const router = useRouter()
@@ -28,6 +33,10 @@ export default function GamePage() {
   const gameId = params?.id as string
   const { data: session, status } = useSession()
   const { addToast } = useNotifications()
+
+  // Fullscreen support
+  const gameBoardRef = useRef<HTMLDivElement>(null)
+  const { isFullscreen, isSupported, toggleFullscreen } = useFullscreen(gameBoardRef)
 
   // Check authentication
   useEffect(() => {
@@ -175,10 +184,38 @@ export default function GamePage() {
   }
 
   const handleDraughtsMove = (move: DraughtsMove, newBoardState: DraughtsBoardState) => {
+    // Serialize move and boardState to plain objects for tRPC validation
+    const serializedMove = JSON.parse(JSON.stringify(move))
+    const serializedBoardState = JSON.parse(JSON.stringify(newBoardState))
+
     makeMoveMutation.mutate({
       gameId: game.id,
-      moveData: move,
-      boardState: newBoardState
+      moveData: serializedMove,
+      boardState: serializedBoardState
+    })
+  }
+
+  const handleLudoMove = (pieceId: string, newBoardState: LudoBoardState) => {
+    // Serialize move and boardState to plain objects for tRPC validation
+    const serializedMove = JSON.parse(JSON.stringify({ pieceId }))
+    const serializedBoardState = JSON.parse(JSON.stringify(newBoardState))
+
+    makeMoveMutation.mutate({
+      gameId: game.id,
+      moveData: serializedMove,
+      boardState: serializedBoardState
+    })
+  }
+
+  const handleLudoRollDice = (roll: number, newBoardState: LudoBoardState) => {
+    // Update board state when dice is rolled (for multiplayer sync)
+    const serializedMove = JSON.parse(JSON.stringify({ roll, action: 'rollDice' }))
+    const serializedBoardState = JSON.parse(JSON.stringify(newBoardState))
+
+    makeMoveMutation.mutate({
+      gameId: game.id,
+      moveData: serializedMove,
+      boardState: serializedBoardState
     })
   }
 
@@ -265,11 +302,28 @@ export default function GamePage() {
                     </div>
                     <div className="flex-1">
                       <div className="font-medium text-gray-900 dark:text-white">
-                        {player.user.name || player.user.username}
-                        {player.userId === session.user.id && <span className="text-blue-600 dark:text-blue-400"> (You)</span>}
+                        {player.isAI ? (
+                          <span>🤖 Computer AI</span>
+                        ) : (
+                          <>
+                            {player.user.name || player.user.username}
+                            {player.userId === session.user.id && <span className="text-blue-600 dark:text-blue-400"> (You)</span>}
+                          </>
+                        )}
                       </div>
                       <div className="text-xs text-gray-600 dark:text-gray-400">
                         Player {player.playerNumber} • {player.color || 'No color'}
+                        {player.isAI && player.aiDifficulty && (
+                          <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-medium ${
+                            player.aiDifficulty === 'EASY'
+                              ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                              : player.aiDifficulty === 'MEDIUM'
+                              ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
+                              : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
+                          }`}>
+                            {player.aiDifficulty}
+                          </span>
+                        )}
                       </div>
                     </div>
                     {game.currentTurn === player.userId && game.status === GameStatus.IN_PROGRESS && (
@@ -336,8 +390,22 @@ export default function GamePage() {
           </div>
 
           {/* Game Board */}
-          <div className="lg:col-span-2">
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+          <div className="lg:col-span-2" ref={gameBoardRef}>
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 relative">
+              {/* Fullscreen Button */}
+              {isSupported && game.status === GameStatus.IN_PROGRESS && (
+                <button
+                  onClick={toggleFullscreen}
+                  className="absolute top-4 right-4 z-10 p-2 rounded-md bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 transition-colors duration-200"
+                  title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                >
+                  {isFullscreen ? (
+                    <ArrowsPointingInIcon className="w-5 h-5" />
+                  ) : (
+                    <ArrowsPointingOutIcon className="w-5 h-5" />
+                  )}
+                </button>
+              )}
               {game.status === GameStatus.WAITING ? (
                 <div className="text-center py-12">
                   <ClockIcon className="mx-auto h-16 w-16 text-gray-400 dark:text-gray-500" />
@@ -381,22 +449,35 @@ export default function GamePage() {
                   </p>
                 </div>
               ) : game.type === GameType.DRAUGHTS ? (
-                <DraughtsBoard
-                  initialState={game.boardState as DraughtsBoardState}
-                  playerColor={currentPlayer?.playerNumber === 1 ? 'black' : 'white'}
-                  isMyTurn={isMyTurn}
-                  onMove={handleDraughtsMove}
-                  disabled={makeMoveMutation.isLoading}
-                />
+                <div className={`${isFullscreen ? 'flex items-center justify-center min-h-screen p-8' : ''}`}>
+                  <DraughtsBoard
+                    initialState={game.boardState as DraughtsBoardState}
+                    playerColor={currentPlayer?.playerNumber === 1 ? 'black' : 'white'}
+                    isMyTurn={isMyTurn}
+                    onMove={handleDraughtsMove}
+                    disabled={makeMoveMutation.isLoading}
+                  />
+                </div>
+              ) : game.type === GameType.LUDO ? (
+                <div className={`${isFullscreen ? 'flex items-center justify-center min-h-screen p-8' : ''}`}>
+                  <LudoBoard
+                    initialState={game.boardState as LudoBoardState}
+                    playerColor={currentPlayer?.color as LudoPlayerColor}
+                    isMyTurn={isMyTurn}
+                    onMove={handleLudoMove}
+                    onRollDice={handleLudoRollDice}
+                    disabled={makeMoveMutation.isLoading}
+                  />
+                </div>
               ) : (
                 <div className="text-center py-12">
                   <div className="bg-gray-100 dark:bg-gray-900 rounded-lg p-12 border-2 border-dashed border-gray-300 dark:border-gray-700">
                     <span className="text-6xl">{getGameTypeIcon(game.type)}</span>
                     <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-white">
-                      {getGameTypeName(game.type)} - Coming Soon
+                      {getGameTypeName(game.type)} - Unknown Game Type
                     </h3>
                     <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                      The {getGameTypeName(game.type)} game board will be displayed here.
+                      This game type is not yet supported.
                     </p>
                   </div>
                 </div>

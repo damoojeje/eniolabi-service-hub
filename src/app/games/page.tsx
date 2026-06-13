@@ -16,17 +16,21 @@ import {
   ClockIcon,
   UserGroupIcon,
   ArrowPathIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline'
 import { api } from '@/lib/trpc'
 import { useNotifications } from '@/contexts/NotificationContext'
 import BackButton from '@/components/navigation/BackButton'
-import { GameType, GameStatus } from '@prisma/client'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import { GameType, GameStatus } from '@/types/games'
 
 export default function GamesLobbyPage() {
   const router = useRouter()
   const { data: session, status } = useSession()
   const { addToast } = useNotifications()
   const [selectedTab, setSelectedTab] = useState<'available' | 'my-games'>('available')
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [gameToDelete, setGameToDelete] = useState<string | null>(null)
 
   // Check authentication
   useEffect(() => {
@@ -56,10 +60,33 @@ export default function GamesLobbyPage() {
   )
 
   // Fetch user stats
-  const { data: stats, isLoading: isLoadingStats } = api.games.getStats.useQuery(
+  const { data: stats, isLoading: isLoadingStats, refetch: refetchStats } = api.games.getStats.useQuery(
     undefined,
     { enabled: status === 'authenticated' }
   )
+
+  // Delete game mutation
+  const deleteGameMutation = api.games.deleteGame.useMutation({
+    onSuccess: () => {
+      addToast({
+        type: 'success',
+        title: 'Success',
+        message: 'Game deleted successfully'
+      })
+      // Refresh games list and stats
+      refetchMyGames()
+      refetchStats()
+      setDeleteDialogOpen(false)
+      setGameToDelete(null)
+    },
+    onError: (error) => {
+      addToast({
+        type: 'error',
+        title: 'Error',
+        message: error.message || 'Failed to delete game'
+      })
+    }
+  })
 
   // Show loading while checking authentication
   if (status === 'loading') {
@@ -96,6 +123,18 @@ export default function GamesLobbyPage() {
 
   const getGameTypeName = (type: GameType) => {
     return type === GameType.DRAUGHTS ? 'Draughts' : 'Ludo'
+  }
+
+  const handleDeleteClick = (gameId: string, e: React.MouseEvent) => {
+    e.stopPropagation() // Prevent navigation to game
+    setGameToDelete(gameId)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleConfirmDelete = () => {
+    if (gameToDelete) {
+      deleteGameMutation.mutate({ gameId: gameToDelete })
+    }
   }
 
   return (
@@ -226,7 +265,14 @@ export default function GamesLobbyPage() {
                         onClick={() => handleJoinGame(game.id)}
                       >
                         <div className="flex items-center justify-between mb-3">
-                          <span className="text-2xl">{getGameTypeIcon(game.type)}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl">{getGameTypeIcon(game.type)}</span>
+                            {game.players.some((p: any) => p.isAI) && (
+                              <span className="text-xs px-2 py-1 bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300 rounded-full font-medium">
+                                🤖 AI
+                              </span>
+                            )}
+                          </div>
                           <span className="text-sm text-gray-600 dark:text-gray-400">
                             {new Date(game.createdAt).toLocaleDateString()}
                           </span>
@@ -234,9 +280,16 @@ export default function GamesLobbyPage() {
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
                           {getGameTypeName(game.type)}
                         </h3>
-                        <div className="flex items-center text-sm text-gray-600 dark:text-gray-400">
-                          <UserGroupIcon className="w-4 h-4 mr-1" />
-                          <span>{game.players.length} / {game.type === GameType.DRAUGHTS ? 2 : 4} players</span>
+                        <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
+                          <div className="flex items-center">
+                            <UserGroupIcon className="w-4 h-4 mr-1" />
+                            <span>{game.players.length} / {game.type === GameType.DRAUGHTS ? 2 : 4} players</span>
+                          </div>
+                          {game.players.find((p: any) => p.isAI) && (
+                            <span className="text-xs text-purple-600 dark:text-purple-400">
+                              {game.players.find((p: any) => p.isAI)?.aiDifficulty || 'MEDIUM'}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-3">
                           <button
@@ -279,41 +332,70 @@ export default function GamesLobbyPage() {
                   </div>
                 ) : myGames && myGames.games.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {myGames.games.map((game) => (
-                      <div
-                        key={game.id}
-                        className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 transition-colors duration-200 cursor-pointer"
-                        onClick={() => router.push(`/games/${game.id}`)}
-                      >
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="text-2xl">{getGameTypeIcon(game.type)}</span>
-                          <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                            game.status === GameStatus.IN_PROGRESS
-                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-                              : game.status === GameStatus.COMPLETED
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
-                              : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
-                          }`}>
-                            {game.status.replace('_', ' ')}
-                          </span>
-                        </div>
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                          {getGameTypeName(game.type)}
-                        </h3>
-                        <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-1">
-                          <UserGroupIcon className="w-4 h-4 mr-1" />
-                          <span>{game.players.length} players</span>
-                        </div>
-                        <div className="text-sm text-gray-500 dark:text-gray-400">
-                          {game.status === GameStatus.IN_PROGRESS && 'Your turn' && game.currentTurn === session?.user?.id && (
-                            <span className="text-green-600 dark:text-green-400 font-medium">Your turn!</span>
+                    {myGames.games.map((game) => {
+                      // Allow deletion of completed/abandoned games OR games against AI
+                      const allOpponentsAreAI = game.players
+                        .filter(p => p.userId !== session?.user?.id)
+                        .every(p => p.isAI)
+                      const canDelete =
+                        game.status === GameStatus.COMPLETED ||
+                        game.status === GameStatus.ABANDONED ||
+                        allOpponentsAreAI
+
+                      return (
+                        <div
+                          key={game.id}
+                          className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 border border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 transition-colors duration-200 cursor-pointer relative"
+                          onClick={() => router.push(`/games/${game.id}`)}
+                        >
+                          {/* Delete button for completed/abandoned games or AI games */}
+                          {canDelete && (
+                            <button
+                              onClick={(e) => handleDeleteClick(game.id, e)}
+                              className="absolute top-2 right-2 p-1.5 rounded-md bg-red-100 hover:bg-red-200 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 transition-colors duration-200 z-10"
+                              title="Delete game"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
                           )}
-                          {game.completedAt && (
-                            <span>Completed {new Date(game.completedAt).toLocaleDateString()}</span>
-                          )}
+
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-2xl">{getGameTypeIcon(game.type)}</span>
+                              {game.players.some((p: any) => p.isAI) && (
+                                <span className="text-xs px-2 py-1 bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300 rounded-full font-medium">
+                                  🤖 {game.players.find((p: any) => p.isAI)?.aiDifficulty || 'AI'}
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                              game.status === GameStatus.IN_PROGRESS
+                                ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
+                                : game.status === GameStatus.COMPLETED
+                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
+                                : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+                            }`}>
+                              {game.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                            {getGameTypeName(game.type)}
+                          </h3>
+                          <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-1">
+                            <UserGroupIcon className="w-4 h-4 mr-1" />
+                            <span>{game.players.length} players</span>
+                          </div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400">
+                            {game.status === GameStatus.IN_PROGRESS && 'Your turn' && game.currentTurn === session?.user?.id && (
+                              <span className="text-green-600 dark:text-green-400 font-medium">Your turn!</span>
+                            )}
+                            {game.completedAt && (
+                              <span>Completed {new Date(game.completedAt).toLocaleDateString()}</span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 ) : (
                   <div className="text-center py-12">
@@ -337,6 +419,22 @@ export default function GamesLobbyPage() {
             )}
           </div>
         </div>
+
+        {/* Delete Confirmation Dialog */}
+        <ConfirmDialog
+          isOpen={deleteDialogOpen}
+          onClose={() => {
+            setDeleteDialogOpen(false)
+            setGameToDelete(null)
+          }}
+          onConfirm={handleConfirmDelete}
+          title="Delete Game"
+          message="Are you sure you want to delete this game? This action cannot be undone."
+          confirmText="Delete"
+          cancelText="Cancel"
+          confirmButtonColor="red"
+          isLoading={deleteGameMutation.isLoading}
+        />
       </div>
     </div>
   )

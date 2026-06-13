@@ -20,8 +20,10 @@ import {
   CubeIcon,
   ArrowsRightLeftIcon,
   ClockIcon,
-  BookOpenIcon
+  BookOpenIcon,
+  UserPlusIcon
 } from '@heroicons/react/24/outline'
+import { api } from '@/lib/trpc'
 
 interface NavItem {
   name: string
@@ -45,6 +47,17 @@ export default function AdminSidebar({ className = '' }: AdminSidebarProps) {
   const pathname = usePathname()
   const { theme } = useTheme()
   const isDarkMode = theme === 'dark'
+
+  // Fetch pending account requests count (only for admin users)
+  const { data: requestsData } = api.accountRequests.getRequests.useQuery(
+    { status: 'pending', limit: 100, offset: 0 },
+    {
+      refetchInterval: 30000, // Refetch every 30 seconds
+      retry: false, // Don't retry on error
+      enabled: pathname.startsWith('/admin') // Only fetch when on admin pages
+    }
+  )
+  const pendingRequestsCount = requestsData?.total || 0
 
   // Close mobile menu when clicking a link
   const handleLinkClick = () => {
@@ -79,6 +92,12 @@ export default function AdminSidebar({ className = '' }: AdminSidebarProps) {
       items: [
         { name: 'User Management', href: '/admin/users', icon: UsersIcon },
         { name: 'User Analytics', href: '/admin/users/analytics', icon: ChartBarIcon },
+        {
+          name: 'Account Requests',
+          href: '/admin/account-requests',
+          icon: UserPlusIcon,
+          badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined
+        },
       ]
     },
     {

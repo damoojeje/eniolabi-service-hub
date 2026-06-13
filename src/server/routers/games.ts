@@ -5,12 +5,19 @@ import {
   errorHelpers,
   commonSchemas
 } from '@/shared'
-import { GameType, GameStatus, GamePlayerStatus } from '@prisma/client'
+import { GameType, GameStatus, GamePlayerStatus, AIDifficulty } from '@prisma/client'
+import { calculateDraughtsAIMove } from '@/features/games/engines/draughts-ai'
+import { calculateLudoAIMove } from '@/features/games/engines/ludo-ai'
+import { DraughtsEngine, PlayerColor as DraughtsPlayerColor } from '@/features/games/engines/draughts'
+import { LudoEngine, LudoPlayerColor } from '@/features/games/engines/ludo'
+import { AI_SYSTEM_USER_ID } from '@/lib/constants'
 
 // Input validation schemas
 const createGameSchema = z.object({
   type: z.nativeEnum(GameType),
   settings: z.record(z.any()).optional(),
+  vsComputer: z.boolean().optional().default(false),
+  aiDifficulty: z.nativeEnum(AIDifficulty).optional().default(AIDifficulty.MEDIUM),
 })
 
 const joinGameSchema = z.object({
@@ -21,8 +28,8 @@ const joinGameSchema = z.object({
 
 const makeMoveSchema = z.object({
   gameId: z.string(),
-  moveData: z.record(z.any()),
-  boardState: z.record(z.any()),
+  moveData: z.any(),
+  boardState: z.any(),
 })
 
 const updateGameStatusSchema = z.object({
@@ -30,6 +37,110 @@ const updateGameStatusSchema = z.object({
   status: z.nativeEnum(GameStatus),
   winnerId: z.string().optional(),
 })
+
+/**
+ * Helper function to process AI move
+ */
+async function processAIMove(
+  ctx: any,
+  gameId: string,
+  aiPlayer: any,
+  boardState: any,
+  gameType: GameType
+): Promise<any> {
+  // Calculate AI move based on game type
+  let aiMove: any = null
+
+  if (gameType === GameType.DRAUGHTS) {
+    const engine = new DraughtsEngine(boardState)
+    const aiColor: DraughtsPlayerColor = (aiPlayer.color as 'black' | 'white')
+    aiMove = calculateDraughtsAIMove(
+      boardState,
+      aiPlayer.aiDifficulty || AIDifficulty.MEDIUM,
+      aiColor
+    )
+
+    if (aiMove) {
+      // Apply move to engine
+      engine.makeMove(aiMove)
+      boardState = engine.exportState()
+    }
+  } else if (gameType === GameType.LUDO) {
+    // Ludo AI processing
+    const engine = new LudoEngine(boardState)
+    const diceRoll = engine.rollDice()
+    const aiColor: LudoPlayerColor = aiPlayer.color as LudoPlayerColor
+
+    const aiMoveId = calculateLudoAIMove(
+      boardState,
+      aiPlayer.aiDifficulty || AIDifficulty.MEDIUM,
+      aiColor,
+      diceRoll
+    )
+
+    if (aiMoveId) {
+      // Apply move to engine
+      engine.makeMove(aiMoveId)
+      boardState = engine.exportState()
+      aiMove = { pieceId: aiMoveId, roll: diceRoll }
+    } else {
+      // No valid moves - skip turn
+      engine.skipTurn()
+      boardState = engine.exportState()
+      aiMove = { skipped: true, roll: diceRoll }
+    }
+  }
+
+  if (!aiMove && gameType === GameType.DRAUGHTS) {
+    // No valid moves - AI loses
+    return null
+  }
+
+  // Get the next move number
+  const lastMove = await ctx.db.gameMove.findFirst({
+    where: { gameId },
+    orderBy: { moveNumber: 'desc' }
+  })
+  const moveNumber = lastMove ? lastMove.moveNumber + 1 : 1
+
+  // Create the AI move record - serialize objects to ensure they're plain JSON
+  await ctx.db.gameMove.create({
+    data: {
+      gameId,
+      userId: aiPlayer.userId,
+      moveNumber,
+      moveData: JSON.parse(JSON.stringify(aiMove || {})),
+      boardState: JSON.parse(JSON.stringify(boardState)),
+    }
+  })
+
+  // Determine next player (back to human or another AI)
+  const game = await ctx.db.game.findUnique({
+    where: { id: gameId },
+    include: { players: true }
+  })
+
+  if (!game) return null
+
+  const currentPlayerIndex = game.players.findIndex(p => p.id === aiPlayer.id)
+  const activePlayers = game.players.filter(p => p.status === GamePlayerStatus.ACTIVE)
+  const nextPlayerIndex = (currentPlayerIndex + 1) % activePlayers.length
+  const nextPlayer = activePlayers[nextPlayerIndex]
+
+  // Update game state - serialize boardState to ensure it's plain JSON
+  const serializedBoardState = JSON.parse(JSON.stringify(boardState))
+
+  await ctx.db.game.update({
+    where: { id: gameId },
+    data: {
+      boardState: serializedBoardState,
+      currentTurn: nextPlayer.userId,
+      updatedAt: new Date(),
+    }
+  })
+
+  return { boardState: serializedBoardState, nextPlayer }
+}
 
 export const gamesRouter = createTRPCRouter({
   // Get all available games (lobby view)
@@ -81,6 +192,8 @@ export const gamesRouter = createTRPCRouter({
                 playerNumber: true,
                 color: true,
                 status: true,
+                isAI: true,
+                aiDifficulty: true,
                 user: {
                   select: {
                     id: true,
@@ -131,6 +244,8 @@ export const gamesRouter = createTRPCRouter({
               color: true,
               status: true,
               score: true,
+              isAI: true,
+              aiDifficulty: true,
               joinedAt: true,
               leftAt: true,
               user: {
@@ -216,6 +331,8 @@ export const gamesRouter = createTRPCRouter({
                 color: true,
                 status: true,
                 score: true,
+                isAI: true,
+                aiDifficulty: true,
                 user: {
                   select: {
                     id: true,
@@ -245,24 +362,62 @@ export const gamesRouter = createTRPCRouter({
   createGame: protectedProcedure
     .input(createGameSchema)
     .mutation(async ({ ctx, input }) => {
-      // Initialize empty board state based on game type
-      const boardState = input.type === GameType.DRAUGHTS
-        ? { pieces: [], boardSize: 8 }
-        : { pieces: [], players: [] } // Ludo board state
+      // Initialize board state based on game type
+      let boardState: any
+      let gameStatus = GameStatus.WAITING
+      let startedAt: Date | undefined = undefined
+
+      if (input.type === GameType.DRAUGHTS) {
+        const engine = new DraughtsEngine()
+        boardState = engine.exportState()
+      } else {
+        const engine = new LudoEngine()
+        boardState = engine.exportState()
+      }
+
+      // If playing vs computer, game starts immediately
+      if (input.vsComputer) {
+        gameStatus = GameStatus.IN_PROGRESS
+        startedAt = new Date()
+      }
+
+      // Prepare players to create
+      const playersToCreate: any[] = [
+        {
+          userId: ctx.session.user.id,
+          playerNumber: 1,
+          color: input.type === GameType.DRAUGHTS ? 'black' : 'red',
+          status: input.vsComputer ? GamePlayerStatus.ACTIVE : GamePlayerStatus.WAITING,
+          isAI: false,
+        }
+      ]
+
+      // Add AI player if playing vs computer
+      if (input.vsComputer) {
+        playersToCreate.push({
+          userId: AI_SYSTEM_USER_ID, // Use dedicated AI system user
+          playerNumber: 2,
+          color: input.type === GameType.DRAUGHTS ? 'white' : 'blue',
+          status: GamePlayerStatus.ACTIVE,
+          isAI: true,
+          aiDifficulty: input.aiDifficulty || AIDifficulty.MEDIUM,
+        })
+      }
 
       const game = await ctx.db.game.create({
         data: {
           type: input.type,
-          status: GameStatus.WAITING,
+          status: gameStatus,
           boardState,
-          settings: input.settings || {},
+          settings: {
+            ...input.settings,
+            vsComputer: input.vsComputer,
+            aiDifficulty: input.aiDifficulty
+          },
+          startedAt,
+          currentTurn: input.vsComputer ? ctx.session.user.id : undefined,
           players: {
-            create: {
-              userId: ctx.session.user.id,
-              playerNumber: 1,
-              color: input.type === GameType.DRAUGHTS ? 'black' : 'red',
-              status: GamePlayerStatus.WAITING,
-            }
+            create: playersToCreate
           }
         },
         select: {
@@ -279,6 +434,8 @@ export const gamesRouter = createTRPCRouter({
               playerNumber: true,
               color: true,
               status: true,
+              isAI: true,
+              aiDifficulty: true,
               user: {
                 select: {
                   id: true,
@@ -510,6 +667,20 @@ export const gamesRouter = createTRPCRouter({
         }
       })
 
+      // Check if next player is AI and process their move
+      if (nextPlayer.isAI) {
+        // Small delay for better UX (makes AI feel more natural)
+        await new Promise(resolve => setTimeout(resolve, 500))
+
+        await processAIMove(
+          ctx,
+          input.gameId,
+          nextPlayer,
+          input.boardState,
+          game.type
+        )
+      }
+
       return move
     }),
 
@@ -572,6 +743,48 @@ export const gamesRouter = createTRPCRouter({
           }
         })
       }
+
+      return { success: true }
+    }),
+
+  // Delete a game
+  deleteGame: protectedProcedure
+    .input(z.object({ gameId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      // Find the game with its players
+      const game = await ctx.db.game.findUnique({
+        where: { id: input.gameId },
+        include: {
+          players: true
+        }
+      })
+
+      if (!game) {
+        throw errors.notFound('Game not found')
+      }
+
+      // Verify user is a participant in the game
+      const isParticipant = game.players.some(p => p.userId === ctx.session.user.id)
+      if (!isParticipant) {
+        throw errors.forbidden('You are not a participant in this game')
+      }
+
+      // Allow deletion of:
+      // 1. Completed or abandoned games
+      // 2. In-progress games where all opponents are AI
+      const isFinished = game.status === GameStatus.COMPLETED || game.status === GameStatus.ABANDONED
+      const allOpponentsAreAI = game.players
+        .filter(p => p.userId !== ctx.session.user.id)
+        .every(p => p.isAI)
+
+      if (!isFinished && !allOpponentsAreAI) {
+        throw errors.badRequest('Can only delete finished games or games against AI opponents')
+      }
+
+      // Delete the game (Prisma cascade will delete related records)
+      await ctx.db.game.delete({
+        where: { id: input.gameId }
+      })
 
       return { success: true }
     }),

@@ -380,3 +380,9 @@ export function requireRole(userRole: Role, requiredRole: Role): void {
     throw new Error(`Access denied. Required role: ${requiredRole}`)
   }
 }
+
+// Password hashing helper for account creation
+export async function hashPassword(password: string): Promise<string> {
+  const saltRounds = 12
+  return await bcrypt.hash(password, saltRounds)
+}

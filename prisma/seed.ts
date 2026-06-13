@@ -1,5 +1,9 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import * as dotenv from 'dotenv'
+
+// Load environment variables from .env.local
+dotenv.config({ path: '.env.local' })
 
 const prisma = new PrismaClient()
 
@@ -20,6 +24,26 @@ async function main() {
       name: 'Administrator',
       passwordHash: adminPasswordHash,
       role: 'ADMIN',
+    },
+  })
+
+  // Create AI system user for games
+  const aiUserPassword = await bcrypt.hash('ai-system-no-login', 12)
+  const aiUser = await prisma.user.upsert({
+    where: { username: 'ai-system' },
+    update: {
+      email: 'ai@eniolabi.com',
+      name: 'AI Player',
+      isActive: false, // Prevent login
+      role: 'GUEST',
+    },
+    create: {
+      username: 'ai-system',
+      email: 'ai@eniolabi.com',
+      name: 'AI Player',
+      passwordHash: aiUserPassword,
+      role: 'GUEST',
+      isActive: false, // Prevent login
     },
   })
 
@@ -155,6 +179,7 @@ async function main() {
 
   console.log('Database seeded successfully')
   console.log('Admin user:', adminUser)
+  console.log('AI system user:', aiUser)
   console.log('Services created:', services.length)
 }
 
